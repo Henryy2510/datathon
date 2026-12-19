@@ -1,6 +1,6 @@
 {
-  "protocol_version": "1.0",
-  "frozen_utc": "2026-12-19T14:49:41Z",
+  "protocol_version": "2.0",
+  "frozen_utc": "2026-12-19T15:06:20Z",
   "seed": 42,
   "split": {
     "dev_end": "2021-12-31",
@@ -50,6 +50,15 @@
     "is_month_start",
     "is_month_end",
     "is_odd_year",
+    "days_in_month",
+    "days_to_month_end",
+    "dom_progress",
+    "days_from_month_boundary",
+    "dom_sin_1",
+    "dom_cos_1",
+    "dom_sin_2",
+    "dom_cos_2",
+    "is_payday_window",
     "doy_sin_1",
     "doy_cos_1",
     "doy_sin_2",
@@ -79,6 +88,15 @@
     "is_month_start",
     "is_month_end",
     "is_odd_year",
+    "days_in_month",
+    "days_to_month_end",
+    "dom_progress",
+    "days_from_month_boundary",
+    "dom_sin_1",
+    "dom_cos_1",
+    "dom_sin_2",
+    "dom_cos_2",
+    "is_payday_window",
     "doy_sin_1",
     "doy_cos_1",
     "doy_sin_2",
@@ -115,40 +133,41 @@
     "rev_roll_7d",
     "rev_roll_90d"
   ],
-  "champion_model": "lgbm_mult_mae",
+  "champion_model": "lgbm_mult_mae_coupled",
   "champion_selection_metric": "Lowest DEV post-shift regime (2020-2021) Combined MAE subject to beating seasonal_trend_baseline on 4-fold overall Combined MAE",
   "model_half_lives_years": {
     "seasonal_trend_baseline": null,
     "seasonal_flat_last_year": null,
-    "ridge_mult": null,
-    "rf_mult": null,
-    "lgbm_mult_mae": null,
-    "xgb_mult_mae": null,
-    "cb_mult_mae": null
+    "lgbm_mult_mae_uncoupled": null,
+    "ridge_mult_coupled": null,
+    "rf_mult_coupled": null,
+    "lgbm_mult_mae_coupled": null,
+    "xgb_mult_mae_coupled": null,
+    "cb_mult_mae_coupled": null
   },
   "ensemble_candidates": [
     "seasonal_trend_baseline",
-    "lgbm_mult_mae",
-    "xgb_mult_mae",
-    "cb_mult_mae",
-    "rf_mult"
+    "lgbm_mult_mae_coupled",
+    "xgb_mult_mae_coupled",
+    "cb_mult_mae_coupled",
+    "rf_mult_coupled"
   ],
   "ensemble_weights": {
     "seasonal_trend_baseline": 0.0,
-    "lgbm_mult_mae": 0.849793,
-    "xgb_mult_mae": 0.150207,
-    "cb_mult_mae": 0.0,
-    "rf_mult": 0.0
+    "lgbm_mult_mae_coupled": 0.757227,
+    "xgb_mult_mae_coupled": 0.242773,
+    "cb_mult_mae_coupled": 0.0,
+    "rf_mult_coupled": 0.0
   },
   "hyperparameters": {
-    "architecture": "LevelNormalizedRegressor (target = y / train_year_mean, anchor = last_complete_train_year_mean)",
+    "architecture": "CoupledForecastModel: LevelNormalizedRegressor for Revenue ratio * last_complete_train_year_mean, COGS_hat = Revenue_hat * clip(COGS/Revenue_hat, 0.2, 2.0)",
     "ridge_alpha": 10.0,
-    "rf_mult": {
+    "rf_mult_coupled": {
       "n_estimators": 400,
       "max_depth": 10,
       "min_samples_leaf": 5
     },
-    "lgbm_mult_mae": {
+    "lgbm_mult_mae_coupled": {
       "objective": "regression_l1",
       "n_estimators": 400,
       "learning_rate": 0.02,
@@ -156,14 +175,14 @@
       "num_leaves": 23,
       "min_child_samples": 25
     },
-    "xgb_mult_mae": {
+    "xgb_mult_mae_coupled": {
       "objective": "reg:absoluteerror",
       "n_estimators": 400,
       "learning_rate": 0.02,
       "max_depth": 4,
       "min_child_weight": 15
     },
-    "cb_mult_mae": {
+    "cb_mult_mae_coupled": {
       "loss_function": "MAE",
       "iterations": 600,
       "learning_rate": 0.025,
@@ -179,5 +198,5 @@
     "fp_cost_source": "Not applicable (MAE/RMSE/R2 symmetric regression loss per competition spec)",
     "fp_cost_value": null
   },
-  "protocol_sha256": "cff947665d5190ccd212ea1b6bb87427e3816c719352aeab8b429d16414b3f4b"
+  "protocol_sha256": "57feb08f0315d730651f11f18222f11ca02d87cb8d740f9fa71a9e19d8801ca3"
 }
