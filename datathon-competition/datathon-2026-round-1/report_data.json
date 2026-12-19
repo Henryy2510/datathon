@@ -1,0 +1,536 @@
+{
+  "champion_model": "lgbm_mult_mae",
+  "feature_importance": [
+    {
+      "Feature": "day",
+      "Importance_%": 16.61463801878487
+    },
+    {
+      "Feature": "doy_cos_1",
+      "Importance_%": 13.690832533814518
+    },
+    {
+      "Feature": "dayofyear",
+      "Importance_%": 7.265951015703666
+    },
+    {
+      "Feature": "doy_sin_1",
+      "Importance_%": 6.1405670731777935
+    },
+    {
+      "Feature": "rev_lag_2y_roll28_ratio",
+      "Importance_%": 5.955138034346261
+    },
+    {
+      "Feature": "doy_sin_2",
+      "Importance_%": 5.397290628425528
+    },
+    {
+      "Feature": "doy_sin_3",
+      "Importance_%": 5.263270897052336
+    },
+    {
+      "Feature": "cogs_lag_2y_roll28_ratio",
+      "Importance_%": 4.753082754037508
+    },
+    {
+      "Feature": "weekofyear",
+      "Importance_%": 4.741918697614035
+    },
+    {
+      "Feature": "doy_cos_3",
+      "Importance_%": 4.387727350431968
+    },
+    {
+      "Feature": "month",
+      "Importance_%": 2.8151527174820634
+    },
+    {
+      "Feature": "dow_sin_1",
+      "Importance_%": 2.7026549395132657
+    },
+    {
+      "Feature": "active_promo_count",
+      "Importance_%": 2.5956107576520133
+    },
+    {
+      "Feature": "dayofweek",
+      "Importance_%": 2.5842515254380274
+    },
+    {
+      "Feature": "doy_cos_2",
+      "Importance_%": 2.546117397210556
+    },
+    {
+      "Feature": "dow_cos_1",
+      "Importance_%": 2.0446574404981224
+    },
+    {
+      "Feature": "is_biennial_urban_blowout",
+      "Importance_%": 1.785539088717714
+    },
+    {
+      "Feature": "quarter",
+      "Importance_%": 1.7250515285885883
+    },
+    {
+      "Feature": "is_fall_launch",
+      "Importance_%": 1.3430494963674826
+    },
+    {
+      "Feature": "is_odd_year",
+      "Importance_%": 1.167611698325354
+    },
+    {
+      "Feature": "is_month_start",
+      "Importance_%": 0.9337502274181915
+    },
+    {
+      "Feature": "is_month_end",
+      "Importance_%": 0.8322122646231667
+    },
+    {
+      "Feature": "is_biennial_rural_special",
+      "Importance_%": 0.7521815093375296
+    },
+    {
+      "Feature": "is_spring_sale",
+      "Importance_%": 0.7236000077246646
+    },
+    {
+      "Feature": "is_weekend",
+      "Importance_%": 0.5524204928068103
+    },
+    {
+      "Feature": "is_yearend_sale",
+      "Importance_%": 0.4914720478866117
+    },
+    {
+      "Feature": "is_midyear_sale",
+      "Importance_%": 0.19424985702134998
+    }
+  ],
+  "shap_importance": [
+    {
+      "Feature": "doy_cos_1",
+      "SHAP_RF": 0.08157841116453589,
+      "SHAP_RF_%": 14.31316101819623,
+      "SHAP_LGB": 0.1651061938542975,
+      "SHAP_LGB_%": 25.07954236052609,
+      "SHAP_Avg_%": 19.69635168936116
+    },
+    {
+      "Feature": "day",
+      "SHAP_RF": 0.07124461411121809,
+      "SHAP_RF_%": 12.500067344979424,
+      "SHAP_LGB": 0.1375790567628784,
+      "SHAP_LGB_%": 20.89818498905468,
+      "SHAP_Avg_%": 16.699126167017052
+    },
+    {
+      "Feature": "dayofyear",
+      "SHAP_RF": 0.05383501538765667,
+      "SHAP_RF_%": 9.445504425263655,
+      "SHAP_LGB": 0.07390264281918223,
+      "SHAP_LGB_%": 11.225771837331147,
+      "SHAP_Avg_%": 10.3356381312974
+    },
+    {
+      "Feature": "doy_sin_1",
+      "SHAP_RF": 0.03972922234994544,
+      "SHAP_RF_%": 6.970603478358693,
+      "SHAP_LGB": 0.061151610762075884,
+      "SHAP_LGB_%": 9.288896901562039,
+      "SHAP_Avg_%": 8.129750189960365
+    },
+    {
+      "Feature": "rev_lag_2y_roll28_ratio",
+      "SHAP_RF": 0.031344042856244425,
+      "SHAP_RF_%": 5.499400220700806,
+      "SHAP_LGB": 0.04534739740009226,
+      "SHAP_LGB_%": 6.888245361884238,
+      "SHAP_Avg_%": 6.193822791292522
+    },
+    {
+      "Feature": "weekofyear",
+      "SHAP_RF": 0.04327442187962821,
+      "SHAP_RF_%": 7.592618678037431,
+      "SHAP_LGB": 0.010877225446558206,
+      "SHAP_LGB_%": 1.6522447158625984,
+      "SHAP_Avg_%": 4.622431696950015
+    },
+    {
+      "Feature": "doy_sin_2",
+      "SHAP_RF": 0.03490819671117228,
+      "SHAP_RF_%": 6.12474100989951,
+      "SHAP_LGB": 0.020375294168286363,
+      "SHAP_LGB_%": 3.0949962643598137,
+      "SHAP_Avg_%": 4.6098686371296616
+    },
+    {
+      "Feature": "dow_sin_1",
+      "SHAP_RF": 0.016987729556599804,
+      "SHAP_RF_%": 2.980544791277899,
+      "SHAP_LGB": 0.03170018329318208,
+      "SHAP_LGB_%": 4.815240853043915,
+      "SHAP_Avg_%": 3.897892822160907
+    },
+    {
+      "Feature": "cogs_lag_2y_roll28_ratio",
+      "SHAP_RF": 0.03512616263397472,
+      "SHAP_RF_%": 6.162983742321189,
+      "SHAP_LGB": 0.00968513098378843,
+      "SHAP_LGB_%": 1.4711662058512367,
+      "SHAP_Avg_%": 3.817074974086213
+    },
+    {
+      "Feature": "month",
+      "SHAP_RF": 0.033571422139927413,
+      "SHAP_RF_%": 5.890200162509535,
+      "SHAP_LGB": 0.004486905205837235,
+      "SHAP_LGB_%": 0.6815584960838279,
+      "SHAP_Avg_%": 3.2858793292966815
+    },
+    {
+      "Feature": "doy_sin_3",
+      "SHAP_RF": 0.01928862094562942,
+      "SHAP_RF_%": 3.384242638127837,
+      "SHAP_LGB": 0.01646155919804833,
+      "SHAP_LGB_%": 2.500502019882369,
+      "SHAP_Avg_%": 2.942372329005103
+    },
+    {
+      "Feature": "dayofweek",
+      "SHAP_RF": 0.011219589965284623,
+      "SHAP_RF_%": 1.9685085237486077,
+      "SHAP_LGB": 0.019663022199666164,
+      "SHAP_LGB_%": 2.9868025340568205,
+      "SHAP_Avg_%": 2.477655528902714
+    },
+    {
+      "Feature": "doy_cos_3",
+      "SHAP_RF": 0.013951506501480037,
+      "SHAP_RF_%": 2.447830941440368,
+      "SHAP_LGB": 0.013722210357653771,
+      "SHAP_LGB_%": 2.0843963991352705,
+      "SHAP_Avg_%": 2.2661136702878193
+    },
+    {
+      "Feature": "quarter",
+      "SHAP_RF": 0.02184925754608023,
+      "SHAP_RF_%": 3.833513510753903,
+      "SHAP_LGB": 0.00010972418609335445,
+      "SHAP_LGB_%": 0.016667045062712552,
+      "SHAP_Avg_%": 1.925090277908308
+    },
+    {
+      "Feature": "active_promo_count",
+      "SHAP_RF": 0.008289747052990896,
+      "SHAP_RF_%": 1.4544593683035285,
+      "SHAP_LGB": 0.01469829767021419,
+      "SHAP_LGB_%": 2.2326635387953004,
+      "SHAP_Avg_%": 1.8435614535494145
+    },
+    {
+      "Feature": "doy_cos_2",
+      "SHAP_RF": 0.015987200066357402,
+      "SHAP_RF_%": 2.804999086319148,
+      "SHAP_LGB": 0.005692924035562865,
+      "SHAP_LGB_%": 0.8647521099732488,
+      "SHAP_Avg_%": 1.8348755981461984
+    },
+    {
+      "Feature": "is_biennial_urban_blowout",
+      "SHAP_RF": 0.004936297016384809,
+      "SHAP_RF_%": 0.8660871549294455,
+      "SHAP_LGB": 0.00972396445954416,
+      "SHAP_LGB_%": 1.477064990006371,
+      "SHAP_Avg_%": 1.1715760724679083
+    },
+    {
+      "Feature": "dow_cos_1",
+      "SHAP_RF": 0.003820500602544936,
+      "SHAP_RF_%": 0.6703175449697113,
+      "SHAP_LGB": 0.010408686357280206,
+      "SHAP_LGB_%": 1.581073879307068,
+      "SHAP_Avg_%": 1.1256957121383897
+    },
+    {
+      "Feature": "is_month_start",
+      "SHAP_RF": 0.006288958580926486,
+      "SHAP_RF_%": 1.1034154198470012,
+      "SHAP_LGB": 0.00041710121126545605,
+      "SHAP_LGB_%": 0.06335745045270734,
+      "SHAP_Avg_%": 0.5833864351498542
+    },
+    {
+      "Feature": "is_yearend_sale",
+      "SHAP_RF": 0.005199126700151824,
+      "SHAP_RF_%": 0.9122013600287755,
+      "SHAP_LGB": 0.0001870120085800311,
+      "SHAP_LGB_%": 0.028407023877304885,
+      "SHAP_Avg_%": 0.4703041919530402
+    },
+    {
+      "Feature": "is_weekend",
+      "SHAP_RF": 0.004866939129223962,
+      "SHAP_RF_%": 0.8539181191190662,
+      "SHAP_LGB": 0.0003812384836192129,
+      "SHAP_LGB_%": 0.05790992134328044,
+      "SHAP_Avg_%": 0.45591402023117333
+    },
+    {
+      "Feature": "is_odd_year",
+      "SHAP_RF": 0.002623934303278681,
+      "SHAP_RF_%": 0.46037663209997826,
+      "SHAP_LGB": 0.0027663152077575873,
+      "SHAP_LGB_%": 0.42020179749736336,
+      "SHAP_Avg_%": 0.4402892147986708
+    },
+    {
+      "Feature": "is_month_end",
+      "SHAP_RF": 0.0038105920159204943,
+      "SHAP_RF_%": 0.6685790556587056,
+      "SHAP_LGB": 0.00112389906121052,
+      "SHAP_LGB_%": 0.17071966506271125,
+      "SHAP_Avg_%": 0.41964936036070843
+    },
+    {
+      "Feature": "is_spring_sale",
+      "SHAP_RF": 0.003118434113118694,
+      "SHAP_RF_%": 0.5471380105170226,
+      "SHAP_LGB": 0.0001522730216997698,
+      "SHAP_LGB_%": 0.023130190387980306,
+      "SHAP_Avg_%": 0.2851341004525014
+    },
+    {
+      "Feature": "is_fall_launch",
+      "SHAP_RF": 0.0013556986663465465,
+      "SHAP_RF_%": 0.23786113294650119,
+      "SHAP_LGB": 0.001739778671028703,
+      "SHAP_LGB_%": 0.2642714477235733,
+      "SHAP_Avg_%": 0.25106629033503725
+    },
+    {
+      "Feature": "is_biennial_rural_special",
+      "SHAP_RF": 0.0007985964236321882,
+      "SHAP_RF_%": 0.14011598211871337,
+      "SHAP_LGB": 0.0008705231627310568,
+      "SHAP_LGB_%": 0.13223200187631493,
+      "SHAP_Avg_%": 0.13617399199751415
+    },
+    {
+      "Feature": "is_midyear_sale",
+      "SHAP_RF": 0.0009496037871084985,
+      "SHAP_RF_%": 0.16661064752731508,
+      "SHAP_LGB": 0.0,
+      "SHAP_LGB_%": 0.0,
+      "SHAP_Avg_%": 0.08330532376365754
+    }
+  ],
+  "shap_vs_fi": [
+    {
+      "Feature": "doy_cos_1",
+      "SHAP_Avg_%": 19.69635168936116,
+      "FI_Avg_%": 13.690832533814518
+    },
+    {
+      "Feature": "day",
+      "SHAP_Avg_%": 16.699126167017052,
+      "FI_Avg_%": 16.61463801878487
+    },
+    {
+      "Feature": "dayofyear",
+      "SHAP_Avg_%": 10.3356381312974,
+      "FI_Avg_%": 7.265951015703666
+    },
+    {
+      "Feature": "doy_sin_1",
+      "SHAP_Avg_%": 8.129750189960365,
+      "FI_Avg_%": 6.1405670731777935
+    },
+    {
+      "Feature": "rev_lag_2y_roll28_ratio",
+      "SHAP_Avg_%": 6.193822791292522,
+      "FI_Avg_%": 5.955138034346261
+    },
+    {
+      "Feature": "weekofyear",
+      "SHAP_Avg_%": 4.622431696950015,
+      "FI_Avg_%": 4.741918697614035
+    },
+    {
+      "Feature": "doy_sin_2",
+      "SHAP_Avg_%": 4.6098686371296616,
+      "FI_Avg_%": 5.397290628425528
+    },
+    {
+      "Feature": "dow_sin_1",
+      "SHAP_Avg_%": 3.897892822160907,
+      "FI_Avg_%": 2.7026549395132657
+    },
+    {
+      "Feature": "cogs_lag_2y_roll28_ratio",
+      "SHAP_Avg_%": 3.817074974086213,
+      "FI_Avg_%": 4.753082754037508
+    },
+    {
+      "Feature": "month",
+      "SHAP_Avg_%": 3.2858793292966815,
+      "FI_Avg_%": 2.8151527174820634
+    },
+    {
+      "Feature": "doy_sin_3",
+      "SHAP_Avg_%": 2.942372329005103,
+      "FI_Avg_%": 5.263270897052336
+    },
+    {
+      "Feature": "dayofweek",
+      "SHAP_Avg_%": 2.477655528902714,
+      "FI_Avg_%": 2.5842515254380274
+    },
+    {
+      "Feature": "doy_cos_3",
+      "SHAP_Avg_%": 2.2661136702878193,
+      "FI_Avg_%": 4.387727350431968
+    },
+    {
+      "Feature": "quarter",
+      "SHAP_Avg_%": 1.925090277908308,
+      "FI_Avg_%": 1.7250515285885883
+    },
+    {
+      "Feature": "active_promo_count",
+      "SHAP_Avg_%": 1.8435614535494145,
+      "FI_Avg_%": 2.5956107576520133
+    },
+    {
+      "Feature": "doy_cos_2",
+      "SHAP_Avg_%": 1.8348755981461984,
+      "FI_Avg_%": 2.546117397210556
+    },
+    {
+      "Feature": "is_biennial_urban_blowout",
+      "SHAP_Avg_%": 1.1715760724679083,
+      "FI_Avg_%": 1.785539088717714
+    },
+    {
+      "Feature": "dow_cos_1",
+      "SHAP_Avg_%": 1.1256957121383897,
+      "FI_Avg_%": 2.0446574404981224
+    },
+    {
+      "Feature": "is_month_start",
+      "SHAP_Avg_%": 0.5833864351498542,
+      "FI_Avg_%": 0.9337502274181915
+    },
+    {
+      "Feature": "is_yearend_sale",
+      "SHAP_Avg_%": 0.4703041919530402,
+      "FI_Avg_%": 0.4914720478866117
+    },
+    {
+      "Feature": "is_weekend",
+      "SHAP_Avg_%": 0.45591402023117333,
+      "FI_Avg_%": 0.5524204928068103
+    },
+    {
+      "Feature": "is_odd_year",
+      "SHAP_Avg_%": 0.4402892147986708,
+      "FI_Avg_%": 1.167611698325354
+    },
+    {
+      "Feature": "is_month_end",
+      "SHAP_Avg_%": 0.41964936036070843,
+      "FI_Avg_%": 0.8322122646231667
+    },
+    {
+      "Feature": "is_spring_sale",
+      "SHAP_Avg_%": 0.2851341004525014,
+      "FI_Avg_%": 0.7236000077246646
+    },
+    {
+      "Feature": "is_fall_launch",
+      "SHAP_Avg_%": 0.25106629033503725,
+      "FI_Avg_%": 1.3430494963674826
+    },
+    {
+      "Feature": "is_biennial_rural_special",
+      "SHAP_Avg_%": 0.13617399199751415,
+      "FI_Avg_%": 0.7521815093375296
+    },
+    {
+      "Feature": "is_midyear_sale",
+      "SHAP_Avg_%": 0.08330532376365754,
+      "FI_Avg_%": 0.19424985702134998
+    }
+  ],
+  "cv_results": [
+    {
+      "model": "lgbm_mult_mae",
+      "fold": 1,
+      "val_year": 2018,
+      "train_rows": 2007,
+      "val_rows": 365,
+      "rev_MAE": 1011505.2318155,
+      "rev_RMSE": 1376655.0922377426,
+      "rev_MAPE": 26.98545458356078,
+      "rev_R2": 0.8107221742878052,
+      "cogs_MAE": 924526.4184332998,
+      "cogs_RMSE": 1201908.2013997417,
+      "cogs_MAPE": 30.66554068824513,
+      "cogs_R2": 0.7848465442084573,
+      "combined_MAE": 1936031.6502487997
+    },
+    {
+      "model": "lgbm_mult_mae",
+      "fold": 2,
+      "val_year": 2019,
+      "train_rows": 2372,
+      "val_rows": 365,
+      "rev_MAE": 1711764.1771589592,
+      "rev_RMSE": 2061225.4172676424,
+      "rev_MAPE": 61.71242456929905,
+      "rev_R2": -0.5787310611218583,
+      "cogs_MAE": 1327436.0783546912,
+      "cogs_RMSE": 1586175.2023588791,
+      "cogs_MAPE": 55.70110573214046,
+      "cogs_R2": -0.2151212510712297,
+      "combined_MAE": 3039200.2555136504
+    },
+    {
+      "model": "lgbm_mult_mae",
+      "fold": 3,
+      "val_year": 2020,
+      "train_rows": 2737,
+      "val_rows": 366,
+      "rev_MAE": 568991.0603318047,
+      "rev_RMSE": 779646.5634704411,
+      "rev_MAPE": 25.729786178558033,
+      "rev_R2": 0.7726365595652884,
+      "cogs_MAE": 507587.6583603508,
+      "cogs_RMSE": 683325.3485737323,
+      "cogs_MAPE": 28.507896063006772,
+      "cogs_R2": 0.7494485449617347,
+      "combined_MAE": 1076578.7186921556
+    },
+    {
+      "model": "lgbm_mult_mae",
+      "fold": 4,
+      "val_year": 2021,
+      "train_rows": 3103,
+      "val_rows": 365,
+      "rev_MAE": 498787.43738903035,
+      "rev_RMSE": 739310.0338882663,
+      "rev_MAPE": 19.946932822317585,
+      "rev_R2": 0.7972349085831166,
+      "cogs_MAE": 473483.8623658258,
+      "cogs_RMSE": 691504.1239902728,
+      "cogs_MAPE": 19.54386375011415,
+      "cogs_R2": 0.7674499386157629,
+      "combined_MAE": 972271.2997548562
+    }
+  ],
+  "holdout": null,
+  "holdout_status": "PENDING_GATE3_APPROVAL"
+}

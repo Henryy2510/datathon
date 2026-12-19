@@ -1,0 +1,4 @@
+scale_factor,n_rows,n_features,feature_time_sec,lgbm_fit_time_sec,total_time_sec,peak_rss_mb,environment
+1x,3468,28,0.0736,0.5904,0.664,248.38,"Linux x86_64, 12 CPUs, warm OS cache"
+2x,6936,28,0.0379,0.186,0.224,256.11,"Linux x86_64, 12 CPUs, warm OS cache"
+4x,13872,28,0.113,0.2536,0.3666,268.57,"Linux x86_64, 12 CPUs, warm OS cache"

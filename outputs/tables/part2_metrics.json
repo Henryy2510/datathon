@@ -1,0 +1,59 @@
+{
+  "cancelled_orders_filtered": true,
+  "contemporaneous_weighted_cogs": true,
+  "cancelled_orders_count": 59462,
+  "cancelled_orders_pct": 9.19,
+  "reconciliation_rev_delta_pct_vs_sales_csv": 9.23,
+  "worst_month_sales_csv": {
+    "month": "2021-08",
+    "gm_pct": -40.09
+  },
+  "streetwear_net_cleared_negative_quarters": 42,
+  "streetwear_total_quarters": 42,
+  "forecast_2023_model": {
+    "n_obs": 40,
+    "r2": 0.9766826991114596,
+    "rmse": 1.2640746339878053,
+    "intercept": 18.04190927303669,
+    "trend_per_quarter": -0.07613719486824144,
+    "odd_q3_coeff": -22.950886275131744,
+    "quarters_2023": [
+      "2023Q1",
+      "2023Q2",
+      "2023Q3",
+      "2023Q4"
+    ],
+    "pred_gm_pct_2023": [
+      15.0,
+      15.3,
+      -10.63,
+      10.3
+    ],
+    "pi95_low_2023": [
+      11.95,
+      12.25,
+      -13.82,
+      7.26
+    ],
+    "pi95_high_2023": [
+      18.04,
+      18.34,
+      -7.44,
+      13.34
+    ],
+    "pred_gm_pct_2023q3": -10.63,
+    "pred_gm_pct_2023q4": 10.3
+  },
+  "simulation_2019_2022": {
+    "q4_2022_actual_capital_vnd": 323943819.0,
+    "q4_2022_opt_capital_vnd": 138149507.0,
+    "q4_2022_freed_capital_vnd": 185794312.0,
+    "avg_freed_capital_vnd": 142599916.0,
+    "q3_2019_actual_profit_vnd": -18644999.0,
+    "q3_2019_opt_profit_vnd": 18521458.0,
+    "q3_2019_profit_saved_vnd": 37166457.0,
+    "q3_2021_actual_profit_vnd": -21021109.0,
+    "q3_2021_opt_profit_vnd": 15525332.0,
+    "q3_2021_profit_saved_vnd": 36546442.0
+  }
+}

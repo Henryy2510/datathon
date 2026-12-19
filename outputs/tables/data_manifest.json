@@ -1,0 +1,107 @@
+{
+  "generated_utc": "2026-12-19T14:40:37Z",
+  "data_dir": "datathon-competition/datathon-2026-round-1",
+  "total_files": 14,
+  "files": [
+    {
+      "file": "customers.csv",
+      "size_bytes": 7079679,
+      "row_count": 121930,
+      "sha256": "5e58abf49e99d52bf8ddda44601a30e78667760908b862287bc6e69a45cf77b8"
+    },
+    {
+      "file": "geography.csv",
+      "size_bytes": 1402281,
+      "row_count": 39948,
+      "sha256": "f5d150bdfdfca7ac0c38118b1f5f8ea1b3f5de4cd23fa700d5aa0adcd2ab6353"
+    },
+    {
+      "file": "inventory.csv",
+      "size_bytes": 5668678,
+      "row_count": 60247,
+      "sha256": "1bbcdd89569a5df4b938ac0577f0657030c41c3a18956f4ad748f1bf4f289768"
+    },
+    {
+      "file": "order_items.csv",
+      "size_bytes": 23942735,
+      "row_count": 714669,
+      "sha256": "a8b2adfe54eec0dda79ced28e5987d6846b7f31cb6052356ab3a1772cc85e0bc"
+    },
+    {
+      "file": "orders.csv",
+      "size_bytes": 45963232,
+      "row_count": 646945,
+      "sha256": "f4b3029f386f5f5a6baabd78aad0140e5a101ea6975f4cbaba04976813f3f3af"
+    },
+    {
+      "file": "payments.csv",
+      "size_bytes": 18383288,
+      "row_count": 646945,
+      "sha256": "aacef7716fe1c1442bc46e8885019cf1d67e12655c2e0f28bd0c9e92e145a6e7"
+    },
+    {
+      "file": "products.csv",
+      "size_bytes": 195223,
+      "row_count": 2412,
+      "sha256": "890946808d8237dad0d39153efd427f5399a5e6eaa2302681ab6bdf8a706204c"
+    },
+    {
+      "file": "promotions.csv",
+      "size_bytes": 4444,
+      "row_count": 50,
+      "sha256": "158ee5843ee41a28b5f5748ab2c73bd712524da6c00930fa9e80774e3751b0be"
+    },
+    {
+      "file": "returns.csv",
+      "size_bytes": 2281456,
+      "row_count": 39939,
+      "sha256": "501717bc76cf237c0dbbb68f586351870047198042c4232376983fec94699534"
+    },
+    {
+      "file": "reviews.csv",
+      "size_bytes": 6791414,
+      "row_count": 113551,
+      "sha256": "5230859408955d611bc430df5d788eb66fedd56f3be9f6fe912af6da643fa0f1"
+    },
+    {
+      "file": "sales.csv",
+      "size_bytes": 129634,
+      "row_count": 3833,
+      "sha256": "081d539f50d41f202edfb064a2cf218d44e3ac1429c6c34fd1869ae060aa882d"
+    },
+    {
+      "file": "sample_submission.csv",
+      "size_bytes": 18530,
+      "row_count": 548,
+      "sha256": "1c0c574c3bc0edab5b053fb21c0cbb67393316d206503e14fbe4b17b9ce41aba"
+    },
+    {
+      "file": "shipments.csv",
+      "size_bytes": 19756082,
+      "row_count": 566067,
+      "sha256": "9a96bd80dde30dae22d726cdcd414dd8463b879de4ec1f09334c22396a56242b"
+    },
+    {
+      "file": "web_traffic.csv",
+      "size_bytes": 208722,
+      "row_count": 3652,
+      "sha256": "9bc9b72e44a814e50ae6e9fdcfa915cda6fa2c5cf306b1b4b36b27dce8f44cf3"
+    }
+  ],
+  "splits": {
+    "dev": {
+      "path": "work/gold_dev.csv",
+      "rows": 3468,
+      "start": "2012-07-04",
+      "end": "2021-12-31",
+      "sha256": "25c8b46b3bdaced5274a5e73813af770a838c84b5fc34ef4de59ff2bbb0b8a5b"
+    },
+    "locked_test": {
+      "path": "work/gold_test_locked.csv",
+      "rows": 365,
+      "start": "2022-01-01",
+      "end": "2022-12-31",
+      "sha256": "d6b721eae3301ace43f363afcbade21564baf27ac5adcc5f76822b57bd8102fd"
+    }
+  }
+}
