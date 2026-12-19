@@ -1,0 +1,183 @@
+{
+  "protocol_version": "1.0",
+  "frozen_utc": "2026-12-19T14:49:41Z",
+  "seed": 42,
+  "split": {
+    "dev_end": "2021-12-31",
+    "purge_start": null,
+    "purge_end": null,
+    "test_start": "2022-01-01",
+    "test_end": "2022-12-31",
+    "kaggle_forecast_start": "2023-01-01",
+    "kaggle_forecast_end": "2024-07-01",
+    "cv_blocks": [
+      {
+        "fold": 1,
+        "train_end": "2017-12-31",
+        "val_start": "2018-01-01",
+        "val_end": "2018-12-31"
+      },
+      {
+        "fold": 2,
+        "train_end": "2018-12-31",
+        "val_start": "2019-01-01",
+        "val_end": "2019-12-31"
+      },
+      {
+        "fold": 3,
+        "train_end": "2019-12-31",
+        "val_start": "2020-01-01",
+        "val_end": "2020-12-31"
+      },
+      {
+        "fold": 4,
+        "train_end": "2020-12-31",
+        "val_start": "2021-01-01",
+        "val_end": "2021-12-31"
+      }
+    ]
+  },
+  "publication_lag_days": 730,
+  "feature_columns": [
+    "year",
+    "month",
+    "day",
+    "dayofweek",
+    "quarter",
+    "dayofyear",
+    "weekofyear",
+    "is_weekend",
+    "is_month_start",
+    "is_month_end",
+    "is_odd_year",
+    "doy_sin_1",
+    "doy_cos_1",
+    "doy_sin_2",
+    "doy_cos_2",
+    "doy_sin_3",
+    "doy_cos_3",
+    "dow_sin_1",
+    "dow_cos_1",
+    "is_spring_sale",
+    "is_midyear_sale",
+    "is_fall_launch",
+    "is_yearend_sale",
+    "is_biennial_rural_special",
+    "is_biennial_urban_blowout",
+    "active_promo_count",
+    "rev_lag_2y_roll28_ratio",
+    "cogs_lag_2y_roll28_ratio"
+  ],
+  "shape_feature_columns": [
+    "month",
+    "day",
+    "dayofweek",
+    "quarter",
+    "dayofyear",
+    "weekofyear",
+    "is_weekend",
+    "is_month_start",
+    "is_month_end",
+    "is_odd_year",
+    "doy_sin_1",
+    "doy_cos_1",
+    "doy_sin_2",
+    "doy_cos_2",
+    "doy_sin_3",
+    "doy_cos_3",
+    "dow_sin_1",
+    "dow_cos_1",
+    "is_spring_sale",
+    "is_midyear_sale",
+    "is_fall_launch",
+    "is_yearend_sale",
+    "is_biennial_rural_special",
+    "is_biennial_urban_blowout",
+    "active_promo_count",
+    "rev_lag_2y_roll28_ratio",
+    "cogs_lag_2y_roll28_ratio"
+  ],
+  "forbidden_feature_columns": [
+    "COGS",
+    "Revenue",
+    "cogs_lag_14d",
+    "cogs_lag_1d",
+    "cogs_lag_28d",
+    "cogs_lag_7d",
+    "cogs_roll_30d",
+    "cogs_roll_7d",
+    "cogs_roll_90d",
+    "rev_lag_14d",
+    "rev_lag_1d",
+    "rev_lag_28d",
+    "rev_lag_7d",
+    "rev_roll_30d",
+    "rev_roll_7d",
+    "rev_roll_90d"
+  ],
+  "champion_model": "lgbm_mult_mae",
+  "champion_selection_metric": "Lowest DEV post-shift regime (2020-2021) Combined MAE subject to beating seasonal_trend_baseline on 4-fold overall Combined MAE",
+  "model_half_lives_years": {
+    "seasonal_trend_baseline": null,
+    "seasonal_flat_last_year": null,
+    "ridge_mult": null,
+    "rf_mult": null,
+    "lgbm_mult_mae": null,
+    "xgb_mult_mae": null,
+    "cb_mult_mae": null
+  },
+  "ensemble_candidates": [
+    "seasonal_trend_baseline",
+    "lgbm_mult_mae",
+    "xgb_mult_mae",
+    "cb_mult_mae",
+    "rf_mult"
+  ],
+  "ensemble_weights": {
+    "seasonal_trend_baseline": 0.0,
+    "lgbm_mult_mae": 0.849793,
+    "xgb_mult_mae": 0.150207,
+    "cb_mult_mae": 0.0,
+    "rf_mult": 0.0
+  },
+  "hyperparameters": {
+    "architecture": "LevelNormalizedRegressor (target = y / train_year_mean, anchor = last_complete_train_year_mean)",
+    "ridge_alpha": 10.0,
+    "rf_mult": {
+      "n_estimators": 400,
+      "max_depth": 10,
+      "min_samples_leaf": 5
+    },
+    "lgbm_mult_mae": {
+      "objective": "regression_l1",
+      "n_estimators": 400,
+      "learning_rate": 0.02,
+      "max_depth": 5,
+      "num_leaves": 23,
+      "min_child_samples": 25
+    },
+    "xgb_mult_mae": {
+      "objective": "reg:absoluteerror",
+      "n_estimators": 400,
+      "learning_rate": 0.02,
+      "max_depth": 4,
+      "min_child_weight": 15
+    },
+    "cb_mult_mae": {
+      "loss_function": "MAE",
+      "iterations": 600,
+      "learning_rate": 0.025,
+      "depth": 5,
+      "l2_leaf_reg": 6.0
+    }
+  },
+  "threshold_selection_rule": "Not applicable (continuous daily regression forecasting)",
+  "frozen_theta": null,
+  "cost_parameters": {
+    "fn_cost_source": "Not applicable (MAE/RMSE/R2 symmetric regression loss per competition spec)",
+    "fn_cost_value": null,
+    "fp_cost_source": "Not applicable (MAE/RMSE/R2 symmetric regression loss per competition spec)",
+    "fp_cost_value": null
+  },
+  "protocol_sha256": "cff947665d5190ccd212ea1b6bb87427e3816c719352aeab8b429d16414b3f4b"
+}
