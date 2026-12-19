@@ -1,4 +1,4 @@
-"""Strictly DEV-only Walk-Forward CV, SHAP/FI Explainability, and Pre-Registration Freeze.
+"""Strictly DEV-only Walk-Forward CV, SHAP/FI Explainability, and Pre-Registration Freeze (v2.0).
 
 GUARANTEE: This script reads ONLY work/gold_dev.csv (Date <= 2021-12-31).
 It contains zero references to the locked 2022 partition or future forecast targets.
@@ -38,7 +38,7 @@ from src.features import FEATURE_COLUMNS, SHAPE_FEATURE_COLUMNS, make_features
 from src.models import (
     DEFAULT_MODEL_HALF_LIVES,
     ENSEMBLE_CANDIDATES,
-    build_model_registry,
+    build_forecast_registry,
     compute_recency_weights,
     fit_oof_convex_ensemble,
 )
@@ -65,7 +65,7 @@ def run_dev_cv() -> tuple[pd.DataFrame, pd.DataFrame, dict[str, float], str, dic
     dev_df = pd.read_csv(DEV_GOLD_PATH, parse_dates=["Date"]).sort_values("Date").reset_index(drop=True)
     assert dev_df["Date"].max() <= dev_cutoff, "LEAKAGE: DEV file exceeds DEV_END"
 
-    registry = build_model_registry(RANDOM_STATE)
+    registry = build_forecast_registry(RANDOM_STATE)
     model_names = list(registry.keys())
 
     fold_rows: list[dict] = []
@@ -85,7 +85,6 @@ def run_dev_cv() -> tuple[pd.DataFrame, pd.DataFrame, dict[str, float], str, dic
         tr_raw = dev_df[dev_df["Date"] <= tr_end].copy()
         va_raw = dev_df[(dev_df["Date"] >= va_start) & (dev_df["Date"] <= va_end)].copy()
 
-        # Build features using STRICTLY tr_raw as history (zero leakage from val window!)
         tr_feat = make_features(tr_raw, tr_raw, history_cutoff_date=tr_end)
         va_feat = make_features(va_raw, tr_raw, history_cutoff_date=tr_end)
 
@@ -99,18 +98,14 @@ def run_dev_cv() -> tuple[pd.DataFrame, pd.DataFrame, dict[str, float], str, dic
 
         for mname in model_names:
             hl = DEFAULT_MODEL_HALF_LIVES[mname]
-            mr = registry[mname]()
-            mc = registry[mname]()
+            model = registry[mname]()
             if hl is not None:
                 sw = compute_recency_weights(tr_feat["Date"], tr_end, hl)
-                mr.fit(X_tr, y_r_tr, sample_weight=sw)
-                mc.fit(X_tr, y_c_tr, sample_weight=sw)
+                model.fit(X_tr, y_r_tr, y_c_tr, sample_weight=sw)
             else:
-                mr.fit(X_tr, y_r_tr)
-                mc.fit(X_tr, y_c_tr)
+                model.fit(X_tr, y_r_tr, y_c_tr)
 
-            pr = np.clip(mr.predict(X_va), 0.0, None)
-            pc = np.clip(mc.predict(X_va), 0.0, None)
+            pr, pc = model.predict(X_va)
             oof_rev[mname].append(pr)
             oof_cogs[mname].append(pc)
 
@@ -182,11 +177,15 @@ def run_dev_cv() -> tuple[pd.DataFrame, pd.DataFrame, dict[str, float], str, dic
         m_cogs_all = _metrics(y_cogs_all, oof_cogs_arr[mname])
         m_rev_post = _metrics(y_rev_all[post_mask], oof_rev_arr[mname][post_mask])
         m_cogs_post = _metrics(y_cogs_all[post_mask], oof_cogs_arr[mname][post_mask])
+        arch = (
+            "ensemble" if mname == "oof_convex_ensemble"
+            else "baseline" if "seasonal" in mname
+            else "uncoupled_ablation" if "uncoupled" in mname
+            else "coupled_multiplicative"
+        )
         summary_rows.append({
             "model": mname,
-            "architecture": "ensemble" if mname == "oof_convex_ensemble" else (
-                "baseline" if "seasonal" in mname else "level_normalized_multiplicative"
-            ),
+            "architecture": arch,
             "overall_rev_MAE": round(m_rev_all["MAE"], 2),
             "overall_rev_RMSE": round(m_rev_all["RMSE"], 2),
             "overall_rev_MAPE": round(m_rev_all["MAPE"], 2),
@@ -207,8 +206,6 @@ def run_dev_cv() -> tuple[pd.DataFrame, pd.DataFrame, dict[str, float], str, dic
 
     summary_df = pd.DataFrame(summary_rows).sort_values("post_shift_combined_MAE").reset_index(drop=True)
 
-    # Pre-defined champion rule: lowest post-shift (2020-2021) combined MAE
-    # subject to beating seasonal_trend_baseline on 4-fold overall combined MAE
     base_overall = float(
         summary_df.loc[summary_df["model"] == "seasonal_trend_baseline", "overall_combined_MAE"].iloc[0]
     )
@@ -222,22 +219,23 @@ def run_dev_cv() -> tuple[pd.DataFrame, pd.DataFrame, dict[str, float], str, dic
 
 
 def _run_dev_explainability(dev_df: pd.DataFrame, fold_df: pd.DataFrame, champion: str) -> dict:
-    """Compute Feature Importance, SHAP (RF & LGBM), and CV plots strictly on DEV."""
+    """Compute Feature Importance, SHAP (RF & LGBM Revenue ratio models), and CV plots strictly on DEV."""
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     dev_feat = make_features(dev_df, dev_df, history_cutoff_date=DEV_END)
     X_dev = dev_feat[FEATURE_COLUMNS]
     y_rev = dev_feat["Revenue"].to_numpy(dtype=float)
+    y_cogs = dev_feat["COGS"].to_numpy(dtype=float)
 
-    registry = build_model_registry(RANDOM_STATE)
-    tree_names = ["rf_mult", "lgbm_mult_mae", "xgb_mult_mae", "cb_mult_mae"]
+    registry = build_forecast_registry(RANDOM_STATE)
+    tree_names = ["rf_mult_coupled", "lgbm_mult_mae_coupled", "xgb_mult_mae_coupled", "cb_mult_mae_coupled"]
     fitted_trees: dict[str, object] = {}
     imp_dict: dict[str, np.ndarray] = {}
 
     for tname in tree_names:
         model = registry[tname]()
-        model.fit(X_dev, y_rev)
+        model.fit(X_dev, y_rev, y_cogs)
         fitted_trees[tname] = model
-        raw_imp = np.asarray(model.named_steps["model"].feature_importances_, dtype=float)
+        raw_imp = np.asarray(model.rev_model_.named_steps["model"].feature_importances_, dtype=float)
         imp_dict[tname] = raw_imp / raw_imp.sum() * 100.0
 
     imp_matrix = pd.DataFrame(imp_dict, index=SHAPE_FEATURE_COLUMNS).T
@@ -247,49 +245,46 @@ def _run_dev_explainability(dev_df: pd.DataFrame, fold_df: pd.DataFrame, champio
         "Importance_%": avg_imp.values,
     }).sort_values("Importance_%", ascending=False).reset_index(drop=True)
 
-    # Plot average feature importance
-    fig, ax = plt.subplots(figsize=(10, 7))
+    fig, ax = plt.subplots(figsize=(10, 7.5))
     top_imp = importance_df.head(20)
     ax.barh(top_imp["Feature"], top_imp["Importance_%"], color=plt.cm.viridis(np.linspace(0.25, 0.9, len(top_imp)))[::-1])
     ax.invert_yaxis()
     ax.set_xlabel("Relative Importance (%)")
-    ax.set_title("Average Feature Importance (4 Scale-Free Tree Models, DEV 2012–2021)")
+    ax.set_title("Average Feature Importance (4 Coupled Tree Models, DEV 2012–2021)")
     plt.tight_layout()
     fig.savefig(FIGURES_DIR / "feature_importance.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    # Plot per-model stacked importance (top 12 features)
     top12 = importance_df["Feature"].head(12).tolist()
     fig, ax = plt.subplots(figsize=(12, 5.5))
     imp_matrix[top12].plot(kind="barh", stacked=True, ax=ax, colormap="tab20")
     ax.set_xlabel("Relative Importance (%)")
-    ax.set_title("Top-12 Feature Importance by Model (Scale-Free DEV Revenue Ratio)")
+    ax.set_title("Top-12 Feature Importance by Model (Scale-Free DEV Revenue Ratio v2)")
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5), fontsize=8.5)
     plt.tight_layout()
     fig.savefig(FIGURES_DIR / "feature_importance_by_model.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    # SHAP on RF and LGBM (scale-free ratio units, strictly fit on DEV)
     rng = np.random.default_rng(RANDOM_STATE)
     sample_n = min(1500, len(X_dev))
     idx = np.sort(rng.choice(len(X_dev), size=sample_n, replace=False))
 
-    X_rf_imp = fitted_trees["rf_mult"].transform_shape(X_dev).iloc[idx]
-    X_lgb_imp = fitted_trees["lgbm_mult_mae"].transform_shape(X_dev).iloc[idx]
+    X_rf_imp = fitted_trees["rf_mult_coupled"].rev_model_.transform_shape(X_dev).iloc[idx]
+    X_lgb_imp = fitted_trees["lgbm_mult_mae_coupled"].rev_model_.transform_shape(X_dev).iloc[idx]
 
-    shap_rf = shap.TreeExplainer(fitted_trees["rf_mult"].named_steps["model"]).shap_values(X_rf_imp)
-    shap_lgb = shap.TreeExplainer(fitted_trees["lgbm_mult_mae"].named_steps["model"]).shap_values(X_lgb_imp)
+    shap_rf = shap.TreeExplainer(fitted_trees["rf_mult_coupled"].rev_model_.named_steps["model"]).shap_values(X_rf_imp)
+    shap_lgb = shap.TreeExplainer(fitted_trees["lgbm_mult_mae_coupled"].rev_model_.named_steps["model"]).shap_values(X_lgb_imp)
 
     fig = plt.figure(figsize=(10, 6))
     shap.summary_plot(shap_rf, X_rf_imp, feature_names=SHAPE_FEATURE_COLUMNS, show=False, max_display=15)
-    plt.title("SHAP Summary — RandomForest Ratio Model (DEV 2012–2021, relative ratio units)")
+    plt.title("SHAP Summary — RandomForest Ratio Model v2 (DEV 2012–2021)")
     plt.tight_layout()
     fig.savefig(FIGURES_DIR / "shap_rf_summary.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
     fig = plt.figure(figsize=(10, 6))
     shap.summary_plot(shap_lgb, X_lgb_imp, feature_names=SHAPE_FEATURE_COLUMNS, show=False, max_display=15)
-    plt.title("SHAP Summary — LightGBM MAE Ratio Model (DEV 2012–2021, relative ratio units)")
+    plt.title("SHAP Summary — LightGBM MAE Ratio Model v2 (DEV 2012–2021)")
     plt.tight_layout()
     fig.savefig(FIGURES_DIR / "shap_lgb_summary.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
@@ -311,11 +306,11 @@ def _run_dev_explainability(dev_df: pd.DataFrame, fold_df: pd.DataFrame, champio
     top_rf = shap_df.sort_values("SHAP_RF_%", ascending=False).head(12)
     axes[0].barh(top_rf["Feature"], top_rf["SHAP_RF_%"], color="#1f77b4")
     axes[0].invert_yaxis()
-    axes[0].set_title("Mean |SHAP| % — RandomForest Ratio (DEV)")
+    axes[0].set_title("Mean |SHAP| % — RandomForest Ratio v2 (DEV)")
     top_lgb = shap_df.sort_values("SHAP_LGB_%", ascending=False).head(12)
     axes[1].barh(top_lgb["Feature"], top_lgb["SHAP_LGB_%"], color="#ff7f0e")
     axes[1].invert_yaxis()
-    axes[1].set_title("Mean |SHAP| % — LightGBM MAE Ratio (DEV)")
+    axes[1].set_title("Mean |SHAP| % — LightGBM MAE Ratio v2 (DEV)")
     plt.tight_layout()
     fig.savefig(FIGURES_DIR / "shap_bar_comparison.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
@@ -324,7 +319,7 @@ def _run_dev_explainability(dev_df: pd.DataFrame, fold_df: pd.DataFrame, champio
     fig, axes = plt.subplots(2, 2, figsize=(12, 8))
     for ax, feat in zip(axes.flatten(), top4):
         shap.dependence_plot(feat, shap_lgb, X_lgb_imp, feature_names=SHAPE_FEATURE_COLUMNS, show=False, ax=ax)
-        ax.set_title(f"SHAP Dependence (LGBM Ratio, DEV): {feat}")
+        ax.set_title(f"SHAP Dependence (LGBM Ratio v2, DEV): {feat}")
     plt.tight_layout()
     fig.savefig(FIGURES_DIR / "shap_dependence_top4.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
@@ -342,35 +337,36 @@ def _run_dev_explainability(dev_df: pd.DataFrame, fold_df: pd.DataFrame, champio
     ax.set_xticks(xp)
     ax.set_xticklabels(top_c["Feature"], rotation=40, ha="right")
     ax.set_ylabel("Relative Importance (%)")
-    ax.set_title("SHAP vs Tree Feature Importance (Top 12, DEV 2012–2021)")
+    ax.set_title("SHAP vs Tree Feature Importance (Top 12, DEV 2012–2021 v2)")
     ax.legend()
     plt.tight_layout()
     fig.savefig(FIGURES_DIR / "shap_vs_fi.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    # CV comparison plot (champion vs baseline across folds)
     champ_f = fold_df[fold_df["model"] == champion].sort_values("fold")
     base_f = fold_df[fold_df["model"] == "seasonal_trend_baseline"].sort_values("fold")
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.8))
-    axes[0].plot(champ_f["val_year"], champ_f["rev_MAE"], "o-", label=champion)
-    axes[0].plot(base_f["val_year"], base_f["rev_MAE"], "s--", label="seasonal_trend_baseline")
-    axes[0].set_title("Revenue MAE by Fold (DEV CV)")
-    axes[0].set_ylabel("MAE (VND)")
+    axes[0].plot(champ_f["val_year"], champ_f["combined_MAE"], "o-", label=champion)
+    axes[0].plot(base_f["val_year"], base_f["combined_MAE"], "s--", label="seasonal_trend_baseline")
+    axes[0].set_title("Combined MAE by Fold (DEV CV v2)")
+    axes[0].set_ylabel("Rev + COGS MAE (VND)")
     axes[0].legend(fontsize=8)
-    axes[1].plot(champ_f["val_year"], champ_f["rev_RMSE"], "o-", label=champion)
-    axes[1].plot(base_f["val_year"], base_f["rev_RMSE"], "s--", label="seasonal_trend_baseline")
-    axes[1].set_title("Revenue RMSE by Fold (DEV CV)")
-    axes[1].set_ylabel("RMSE (VND)")
-    axes[2].plot(champ_f["val_year"], champ_f["rev_R2"], "o-", label=champion)
-    axes[2].plot(base_f["val_year"], base_f["rev_R2"], "s--", label="seasonal_trend_baseline")
+    axes[1].plot(champ_f["val_year"], champ_f["rev_R2"], "o-", label=champion)
+    axes[1].plot(base_f["val_year"], base_f["rev_R2"], "s--", label="seasonal_trend_baseline")
+    axes[1].axhline(0, color="gray", lw=0.8, linestyle=":")
+    axes[1].set_title("Revenue R² by Fold (DEV CV v2)")
+    axes[1].set_ylabel("R²")
+    axes[2].plot(champ_f["val_year"], champ_f["cogs_R2"], "o-", label=champion)
+    axes[2].plot(base_f["val_year"], base_f["cogs_R2"], "s--", label="seasonal_trend_baseline")
     axes[2].axhline(0, color="gray", lw=0.8, linestyle=":")
-    axes[2].set_title("Revenue R² by Fold (DEV CV)")
+    axes[2].set_title("COGS R² by Fold (DEV CV v2)")
     axes[2].set_ylabel("R²")
     plt.tight_layout()
     fig.savefig(FIGURES_DIR / "cv_results.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
     return {
+        "protocol_version": "2.0",
         "champion_model": champion,
         "feature_importance": importance_df.to_dict("records"),
         "shap_importance": shap_df.to_dict("records"),
@@ -390,7 +386,7 @@ def main() -> None:
     (FIGURES_DIR / "report_data.json").write_text(json.dumps(report_data, indent=2) + "\n", encoding="utf-8")
 
     protocol = {
-        "protocol_version": "1.0",
+        "protocol_version": "2.0",
         "frozen_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "seed": RANDOM_STATE,
         "split": {
@@ -416,12 +412,15 @@ def main() -> None:
         "ensemble_candidates": ENSEMBLE_CANDIDATES,
         "ensemble_weights": ens_weights,
         "hyperparameters": {
-            "architecture": "LevelNormalizedRegressor (target = y / train_year_mean, anchor = last_complete_train_year_mean)",
+            "architecture": (
+                "CoupledForecastModel: LevelNormalizedRegressor for Revenue ratio * last_complete_train_year_mean, "
+                "COGS_hat = Revenue_hat * clip(COGS/Revenue_hat, 0.2, 2.0)"
+            ),
             "ridge_alpha": 10.0,
-            "rf_mult": {"n_estimators": 400, "max_depth": 10, "min_samples_leaf": 5},
-            "lgbm_mult_mae": {"objective": "regression_l1", "n_estimators": 400, "learning_rate": 0.02, "max_depth": 5, "num_leaves": 23, "min_child_samples": 25},
-            "xgb_mult_mae": {"objective": "reg:absoluteerror", "n_estimators": 400, "learning_rate": 0.02, "max_depth": 4, "min_child_weight": 15},
-            "cb_mult_mae": {"loss_function": "MAE", "iterations": 600, "learning_rate": 0.025, "depth": 5, "l2_leaf_reg": 6.0},
+            "rf_mult_coupled": {"n_estimators": 400, "max_depth": 10, "min_samples_leaf": 5},
+            "lgbm_mult_mae_coupled": {"objective": "regression_l1", "n_estimators": 400, "learning_rate": 0.02, "max_depth": 5, "num_leaves": 23, "min_child_samples": 25},
+            "xgb_mult_mae_coupled": {"objective": "reg:absoluteerror", "n_estimators": 400, "learning_rate": 0.02, "max_depth": 4, "min_child_weight": 15},
+            "cb_mult_mae_coupled": {"loss_function": "MAE", "iterations": 600, "learning_rate": 0.025, "depth": 5, "l2_leaf_reg": 6.0},
         },
         "threshold_selection_rule": "Not applicable (continuous daily regression forecasting)",
         "frozen_theta": None,
@@ -435,11 +434,15 @@ def main() -> None:
     protocol["protocol_sha256"] = _canonical_sha256(protocol)
     FROZEN_PROTOCOL_PATH.write_text(json.dumps(protocol, indent=2) + "\n", encoding="utf-8")
 
-    print("=== DEV WALK-FORWARD CV SUMMARY (sorted by post_shift_combined_MAE) ===")
-    print(summary_df[["model", "overall_rev_MAE", "overall_rev_R2", "overall_combined_MAE", "post_shift_rev_MAE", "post_shift_rev_R2", "post_shift_combined_MAE"]].to_string(index=False))
+    print("=== DEV WALK-FORWARD CV v2.0 SUMMARY (sorted by post_shift_combined_MAE) ===")
+    cols = [
+        "model", "overall_rev_MAE", "overall_rev_R2", "overall_combined_MAE",
+        "post_shift_rev_MAE", "post_shift_rev_R2", "post_shift_cogs_MAE", "post_shift_cogs_R2", "post_shift_combined_MAE",
+    ]
+    print(summary_df[cols].to_string(index=False))
     print(f"\nEnsemble weights (DEV OOF, softmax Nelder-Mead): {ens_weights}")
     print(f"Selected Champion: {champion}")
-    print(f"Frozen protocol SHA-256: {protocol['protocol_sha256']}")
+    print(f"Frozen protocol v2.0 SHA-256: {protocol['protocol_sha256']}")
     print(f"Saved -> {CV_COMPARISON_PATH}, {CV_FOLD_DETAILS_PATH}, {FROZEN_PROTOCOL_PATH}")
 
 

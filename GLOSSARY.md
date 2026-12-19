@@ -46,3 +46,8 @@
   - Raw targets: `Revenue`, `COGS`
   - Tricks: `remap_year`, Per-Day Oracle Selection, reading `sample_submission.csv` target columns
 - **Deterministic Promo Calendar:** Derived exclusively from `DEV` `promotions.csv` (`2013`–`2021` schedule; recurring annual windows + biennial odd-year `Rural Special` and `Urban Blowout`).
+
+## 5. v2.0 Forecasting Architecture (Pre-Holdout `DEV` Upgrade)
+- **Month-End / Payday Features (9 deterministic cols):** `days_in_month`, `days_to_month_end`, `dom_progress`, `days_from_month_boundary`, `dom_sin_1/2`, `dom_cos_1/2`, `is_payday_window` — aligns variable-length months (28/29/30/31 days) where revenue peaks at `days_to_month_end == 1` (`1.74×` daily mean).
+- **Coupled COGS Ratio (`CoupledForecastModel`):** Predicts Revenue via `LevelNormalizedRegressor` (`y / train_year_mean`, anchored at last complete training year mean) and enforces financial coupling `COGS_hat = Revenue_hat × clip(COGS/Revenue_hat, 0.2, 2.0)`. Prevents biennial odd/even-year anchor mismatch between `COGS` and `Revenue` under `Urban Blowout`.
+- **Feature Sets:** `FEATURE_COLUMNS` = 37 cols (incl. `year` for level anchoring); `SHAPE_FEATURE_COLUMNS` = 36 scale-free cols (excl. `year`).

@@ -20,6 +20,18 @@ CALENDAR_FEATURES: list[str] = [
     "is_odd_year",
 ]
 
+MONTH_END_FEATURES: list[str] = [
+    "days_in_month",
+    "days_to_month_end",
+    "dom_progress",
+    "days_from_month_boundary",
+    "dom_sin_1",
+    "dom_cos_1",
+    "dom_sin_2",
+    "dom_cos_2",
+    "is_payday_window",
+]
+
 FOURIER_FEATURES: list[str] = [
     "doy_sin_1",
     "doy_cos_1",
@@ -50,11 +62,10 @@ SAFE_LAG_FEATURES: list[str] = [
 
 # Full feature frame includes `year` for level anchoring / grouping inside LevelNormalizedRegressor
 FEATURE_COLUMNS: list[str] = (
-    CALENDAR_FEATURES + FOURIER_FEATURES + PROMO_FEATURES + SAFE_LAG_FEATURES
+    CALENDAR_FEATURES + MONTH_END_FEATURES + FOURIER_FEATURES + PROMO_FEATURES + SAFE_LAG_FEATURES
 )
 
-# Scale-free shape features fed into multiplicative ML models (excludes raw `year` so trees
-# generalize across structural level shifts such as Jan 2019)
+# Scale-free shape features fed into multiplicative ML models (excludes raw `year`)
 SHAPE_FEATURE_COLUMNS: list[str] = [c for c in FEATURE_COLUMNS if c != "year"]
 
 assert set(FEATURE_COLUMNS).isdisjoint(FORBIDDEN_FEATURES), "Forbidden feature leaked into FEATURE_COLUMNS"
@@ -63,12 +74,11 @@ assert set(FEATURE_COLUMNS).isdisjoint(FORBIDDEN_FEATURES), "Forbidden feature l
 def _md_in_range(md: pd.Series, start_md: int, end_md: int) -> pd.Series:
     if start_md <= end_md:
         return (md >= start_md) & (md <= end_md)
-    # Wraps across year boundary (e.g., Nov 18 -> Jan 02)
     return (md >= start_md) | (md <= end_md)
 
 
 def build_calendar_promo_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Create deterministic calendar, Fourier, and recurring promotion indicators."""
+    """Create deterministic calendar, month-end/payday, Fourier, and promotion indicators."""
     out = df.copy()
     dt = pd.to_datetime(out["Date"])
     out["Date"] = dt
@@ -84,6 +94,20 @@ def build_calendar_promo_features(df: pd.DataFrame) -> pd.DataFrame:
     out["is_month_start"] = dt.dt.is_month_start.astype(int)
     out["is_month_end"] = dt.dt.is_month_end.astype(int)
     out["is_odd_year"] = (out["year"] % 2 == 1).astype(int)
+
+    # Month-end / payday alignment features (aligns 28/29/30/31-day months)
+    days_in_month = dt.dt.days_in_month.astype(int)
+    days_to_month_end = (days_in_month - out["day"]).astype(int)
+    dom_progress = out["day"] / days_in_month
+    out["days_in_month"] = days_in_month
+    out["days_to_month_end"] = days_to_month_end
+    out["dom_progress"] = dom_progress
+    out["days_from_month_boundary"] = np.minimum(out["day"] - 1, days_to_month_end + 1).astype(int)
+    for k in (1, 2):
+        dom_angle = 2.0 * np.pi * k * dom_progress
+        out[f"dom_sin_{k}"] = np.sin(dom_angle)
+        out[f"dom_cos_{k}"] = np.cos(dom_angle)
+    out["is_payday_window"] = ((days_to_month_end <= 3) | (out["day"] <= 3)).astype(int)
 
     # Fourier harmonics
     for k in (1, 2, 3):
@@ -134,11 +158,7 @@ def add_horizon_safe_lags(
     history_df: pd.DataFrame,
     history_cutoff_date: str | pd.Timestamp,
 ) -> pd.DataFrame:
-    """Attach strictly causal scale-free 2-year rolling ratio lags (lookback >= 730d).
-
-    Missing lags are intentionally left as NaN so train-only SimpleImputer inside each
-    model pipeline handles imputation without leakage.
-    """
+    """Attach strictly causal scale-free 2-year rolling ratio lags (lookback >= 730d)."""
     cutoff = pd.Timestamp(history_cutoff_date)
     hist = history_df[["Date", "Revenue", "COGS"]].copy()
     hist["Date"] = pd.to_datetime(hist["Date"])
@@ -157,7 +177,6 @@ def add_horizon_safe_lags(
     r = hist.set_index("Date")["Revenue"]
     c = hist.set_index("Date")["COGS"]
 
-    # Strictly causal trailing 365-day mean normalization -> scale-free ratio -> 28-day mean
     r_365 = r.rolling(window=365, min_periods=90).mean()
     c_365 = c.rolling(window=365, min_periods=90).mean()
     r_ratio_roll28 = (r / r_365).rolling(window=28, min_periods=7).mean()

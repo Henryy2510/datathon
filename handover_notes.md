@@ -38,3 +38,17 @@ Tracks gated execution under `/data-ml-workflow` for `Henryy2510/datathon`.
 - **Tests Verified:** `7/7 OK` (`tests/test_pipeline_hygiene.py`).
 - **Protocol Frozen:** `outputs/tables/frozen_protocol.json` SHA-256 = `cff947665d5190ccd212ea1b6bb87427e3816c719352aeab8b429d16414b3f4b`.
 - **Open Risks / User Sign-Off Needed:** **HARD STOP GATE 3.** Awaiting explicit user approval before executing `src/eval_test_once.py --evaluate-test` (Phase 4), updating `README.md` / `paper.tex` / `K-ATM_report.pdf` (Phase 5), and running `git push origin main`.
+
+## Gate 3 (v2.0 Upgrade) — Month-End Features & Coupled COGS Ratio (2026-12-19)
+- **Rationale:** `DEV` OOF residual analysis revealed top-10 errors clustered at month-end/start boundaries and biennial COGS bias under independent anchoring (`+275k/day` in even year 2020, `-259k/day` in odd year 2021).
+- **Changes Applied (`DEV`-only; Locked TEST `2022` untouched):**
+  - Added 9 deterministic month-end/payday alignment features (`37` total cols, `36` scale-free shape cols).
+  - Implemented `CoupledForecastModel` ($\widehat{\text{COGS}} = \widehat{\text{Revenue}} \times \text{clip}(\widehat{\text{COGS}/\text{Revenue}}, 0.2, 2.0)$) + `lgbm_mult_mae_uncoupled` ablation.
+  - Switched `SimpleImputer` / `StandardScaler` to `.set_output(transform="pandas")` eliminating all LightGBM feature-name warnings.
+- **v2.0 `DEV` Walk-Forward CV Results:**
+  - Champion: `lgbm_mult_mae_coupled` — 4-Fold Combined MAE = `1,772,569` (vs baseline `2,046,627`, `-13.4%`); Post-Shift (2020–2021) Rev MAE = `535,613` (`R² = 0.7915`), COGS MAE = `465,133` (`R² = 0.7836`), Combined MAE = `1,000,746` (vs v1 `1,024,496`, uncoupled ablation `1,027,652`, baseline `1,063,028`).
+- **Tests Verified:** `8/8 OK` (added `test_coupled_cogs_ratio_coherence`, zero LightGBM warnings).
+- **Scaling Benchmark v2.0 (Linux, warm OS cache):** `1x` (3,468 rows): `0.541s / 253.6 MB`; `2x`: `0.492s / 264.0 MB`; `4x`: `0.832s / 281.8 MB`.
+- **Notebooks Re-executed (0 errors):** `part3.ipynb`, `part3_report.ipynb`.
+- **Protocol v2.0 Frozen:** `outputs/tables/frozen_protocol.json` SHA-256 = `57feb08f0315d730651f11f18222f11ca02d87cb8d740f9fa71a9e19d8801ca3`.
+- **Open Risks / User Sign-Off Needed:** **HARD STOP GATE 3.** Ready for explicit approval to run Phase 4 (`src/eval_test_once.py --evaluate-test`), Phase 5 (`README.md`, `paper.tex`, `K-ATM_report.pdf`), and `git push origin main`.

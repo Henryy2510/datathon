@@ -1,4 +1,4 @@
-"""Model registry, level-normalized multiplicative ML wrapper, baselines, and softmax ensemble."""
+"""Model registry, level-normalized multiplicative ML, coupled COGS ratio model, and ensemble."""
 from __future__ import annotations
 
 from typing import Callable
@@ -93,12 +93,7 @@ class LeakFreeSeasonalTrendRegressor(BaseEstimator, RegressorMixin):
 
 
 class LevelNormalizedRegressor(BaseEstimator, RegressorMixin):
-    """Multiplicative wrapper: fits scale-free daily ratios (y / train_year_mean) on shape features.
-
-    Decouples seasonal/calendar/promotion shape learning from permanent level shifts
-    (such as the Jan 2019 -41.8% regime break), anchoring forecasts to the most recent
-    complete training year mean strictly inside each fold.
-    """
+    """Multiplicative wrapper: fits scale-free daily ratios (y / train_year_mean) on shape DataFrames."""
 
     def __init__(self, pipeline_factory: Callable[[], Pipeline], shape_columns: list[str]):
         self.pipeline_factory = pipeline_factory
@@ -120,17 +115,17 @@ class LevelNormalizedRegressor(BaseEstimator, RegressorMixin):
         denom = years.map(yr_means).to_numpy(dtype=float)
         y_ratio = np.where(denom > 0, y_arr / denom, 1.0)
 
-        X_num = X[self.shape_columns].to_numpy(dtype=float)
+        X_df = X[self.shape_columns].astype(float)
         self.pipe_ = self.pipeline_factory()
         if sample_weight is not None:
-            self.pipe_.fit(X_num, y_ratio, model__sample_weight=sample_weight)
+            self.pipe_.fit(X_df, y_ratio, model__sample_weight=sample_weight)
         else:
-            self.pipe_.fit(X_num, y_ratio)
+            self.pipe_.fit(X_df, y_ratio)
         return self
 
     def predict(self, X: pd.DataFrame) -> np.ndarray:
-        X_num = X[self.shape_columns].to_numpy(dtype=float)
-        ratio_pred = self.pipe_.predict(X_num)
+        X_df = X[self.shape_columns].astype(float)
+        ratio_pred = self.pipe_.predict(X_df)
         return np.clip(ratio_pred * self.anchor_level_, 0.0, None)
 
     @property
@@ -138,116 +133,202 @@ class LevelNormalizedRegressor(BaseEstimator, RegressorMixin):
         return self.pipe_.named_steps
 
     def transform_shape(self, X: pd.DataFrame) -> pd.DataFrame:
-        X_num = X[self.shape_columns].to_numpy(dtype=float)
-        X_imp = self.pipe_.named_steps["imputer"].transform(X_num)
-        return pd.DataFrame(X_imp, columns=self.shape_columns)
+        X_df = X[self.shape_columns].astype(float)
+        return self.pipe_.named_steps["imputer"].transform(X_df)
+
+
+class DualIndependentForecastModel:
+    """Fits Revenue and COGS independently using two instances of a single-target factory."""
+
+    def __init__(self, single_factory: Callable[[], BaseEstimator]):
+        self.single_factory = single_factory
+
+    def fit(self, X: pd.DataFrame, y_rev: np.ndarray, y_cogs: np.ndarray, sample_weight: np.ndarray | None = None):
+        self.rev_model_ = self.single_factory()
+        self.cogs_model_ = self.single_factory()
+        if sample_weight is not None:
+            self.rev_model_.fit(X, y_rev, sample_weight=sample_weight)
+            self.cogs_model_.fit(X, y_cogs, sample_weight=sample_weight)
+        else:
+            self.rev_model_.fit(X, y_rev)
+            self.cogs_model_.fit(X, y_cogs)
+        return self
+
+    def predict(self, X: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+        pr = np.clip(self.rev_model_.predict(X), 0.0, None)
+        pc = np.clip(self.cogs_model_.predict(X), 0.0, None)
+        return pr, pc
+
+
+class CoupledForecastModel:
+    """Financially coupled dual-target forecaster: COGS_hat = Revenue_hat * clip(COGS/Revenue_hat, 0.2, 2.0)."""
+
+    def __init__(
+        self,
+        pipe_factory: Callable[[], Pipeline],
+        shape_columns: list[str],
+        ratio_bounds: tuple[float, float] = (0.2, 2.0),
+    ):
+        self.pipe_factory = pipe_factory
+        self.shape_columns = list(shape_columns)
+        self.ratio_bounds = ratio_bounds
+
+    def fit(self, X: pd.DataFrame, y_rev: np.ndarray, y_cogs: np.ndarray, sample_weight: np.ndarray | None = None):
+        y_r = np.asarray(y_rev, dtype=float)
+        y_c = np.asarray(y_cogs, dtype=float)
+        c_over_r = y_c / np.clip(y_r, 1e-6, None)
+
+        self.rev_model_ = LevelNormalizedRegressor(self.pipe_factory, self.shape_columns)
+        self.cogs_ratio_model_ = self.pipe_factory()
+        X_df = X[self.shape_columns].astype(float)
+
+        if sample_weight is not None:
+            self.rev_model_.fit(X, y_r, sample_weight=sample_weight)
+            self.cogs_ratio_model_.fit(X_df, c_over_r, model__sample_weight=sample_weight)
+        else:
+            self.rev_model_.fit(X, y_r)
+            self.cogs_ratio_model_.fit(X_df, c_over_r)
+        return self
+
+    def predict(self, X: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+        lo, hi = self.ratio_bounds
+        pred_rev = np.clip(self.rev_model_.predict(X), 0.0, None)
+        ratio_pred = np.clip(self.cogs_ratio_model_.predict(X[self.shape_columns].astype(float)), lo, hi)
+        pred_cogs = np.clip(pred_rev * ratio_pred, 0.0, None)
+        return pred_rev, pred_cogs
+
+
+def _make_imputer() -> SimpleImputer:
+    return SimpleImputer(strategy="median").set_output(transform="pandas")
+
+
+def _ridge_pipe() -> Pipeline:
+    return Pipeline([
+        ("imputer", _make_imputer()),
+        ("scaler", StandardScaler().set_output(transform="pandas")),
+        ("model", Ridge(alpha=10.0)),
+    ])
+
+
+def _rf_pipe(random_state: int) -> Pipeline:
+    return Pipeline([
+        ("imputer", _make_imputer()),
+        ("model", RandomForestRegressor(
+            n_estimators=400,
+            max_depth=10,
+            min_samples_leaf=5,
+            max_features="sqrt",
+            random_state=random_state,
+            n_jobs=-1,
+        )),
+    ])
+
+
+def _lgbm_pipe(random_state: int) -> Pipeline:
+    return Pipeline([
+        ("imputer", _make_imputer()),
+        ("model", lgb.LGBMRegressor(
+            objective="regression_l1",
+            n_estimators=400,
+            learning_rate=0.02,
+            max_depth=5,
+            num_leaves=23,
+            min_child_samples=25,
+            subsample=0.8,
+            colsample_bytree=0.8,
+            reg_alpha=0.2,
+            reg_lambda=3.0,
+            random_state=random_state,
+            n_jobs=-1,
+            verbose=-1,
+        )),
+    ])
+
+
+def _xgb_pipe(random_state: int) -> Pipeline:
+    return Pipeline([
+        ("imputer", _make_imputer()),
+        ("model", xgb.XGBRegressor(
+            objective="reg:absoluteerror",
+            n_estimators=400,
+            learning_rate=0.02,
+            max_depth=4,
+            min_child_weight=15,
+            subsample=0.8,
+            colsample_bytree=0.8,
+            reg_alpha=0.2,
+            reg_lambda=3.0,
+            random_state=random_state,
+            n_jobs=-1,
+        )),
+    ])
+
+
+def _cb_pipe(random_state: int) -> Pipeline:
+    return Pipeline([
+        ("imputer", _make_imputer()),
+        ("model", cb.CatBoostRegressor(
+            loss_function="MAE",
+            iterations=600,
+            learning_rate=0.025,
+            depth=5,
+            l2_leaf_reg=6.0,
+            random_seed=random_state,
+            verbose=0,
+        )),
+    ])
 
 
 def build_model_registry(random_state: int = 42) -> dict[str, Callable[[], BaseEstimator]]:
-    """Return baseline and scale-free LevelNormalizedRegressor factories."""
+    """Single-target factories kept for backward compatibility and unit tests."""
     return {
-        "seasonal_trend_baseline": lambda: LeakFreeSeasonalTrendRegressor(
-            use_damped_growth=False, base_years=1
+        "seasonal_trend_baseline": lambda: LeakFreeSeasonalTrendRegressor(use_damped_growth=False, base_years=1),
+        "seasonal_flat_last_year": lambda: LeakFreeSeasonalTrendRegressor(use_damped_growth=True, damping=0.0, base_years=1),
+        "ridge_mult": lambda: LevelNormalizedRegressor(_ridge_pipe, SHAPE_FEATURE_COLUMNS),
+        "rf_mult": lambda: LevelNormalizedRegressor(lambda: _rf_pipe(random_state), SHAPE_FEATURE_COLUMNS),
+        "lgbm_mult_mae": lambda: LevelNormalizedRegressor(lambda: _lgbm_pipe(random_state), SHAPE_FEATURE_COLUMNS),
+        "xgb_mult_mae": lambda: LevelNormalizedRegressor(lambda: _xgb_pipe(random_state), SHAPE_FEATURE_COLUMNS),
+        "cb_mult_mae": lambda: LevelNormalizedRegressor(lambda: _cb_pipe(random_state), SHAPE_FEATURE_COLUMNS),
+    }
+
+
+def build_forecast_registry(random_state: int = 42) -> dict[str, Callable[[], DualIndependentForecastModel | CoupledForecastModel]]:
+    """Dual-target forecast model factories (baselines, uncoupled ablation, coupled ML)."""
+    return {
+        "seasonal_trend_baseline": lambda: DualIndependentForecastModel(
+            lambda: LeakFreeSeasonalTrendRegressor(use_damped_growth=False, base_years=1)
         ),
-        "seasonal_flat_last_year": lambda: LeakFreeSeasonalTrendRegressor(
-            use_damped_growth=True, damping=0.0, base_years=1
+        "seasonal_flat_last_year": lambda: DualIndependentForecastModel(
+            lambda: LeakFreeSeasonalTrendRegressor(use_damped_growth=True, damping=0.0, base_years=1)
         ),
-        "ridge_mult": lambda: LevelNormalizedRegressor(
-            pipeline_factory=lambda: Pipeline([
-                ("imputer", SimpleImputer(strategy="median")),
-                ("scaler", StandardScaler()),
-                ("model", Ridge(alpha=10.0)),
-            ]),
-            shape_columns=SHAPE_FEATURE_COLUMNS,
+        "lgbm_mult_mae_uncoupled": lambda: DualIndependentForecastModel(
+            lambda: LevelNormalizedRegressor(lambda: _lgbm_pipe(random_state), SHAPE_FEATURE_COLUMNS)
         ),
-        "rf_mult": lambda: LevelNormalizedRegressor(
-            pipeline_factory=lambda: Pipeline([
-                ("imputer", SimpleImputer(strategy="median")),
-                ("model", RandomForestRegressor(
-                    n_estimators=400,
-                    max_depth=10,
-                    min_samples_leaf=5,
-                    max_features="sqrt",
-                    random_state=random_state,
-                    n_jobs=-1,
-                )),
-            ]),
-            shape_columns=SHAPE_FEATURE_COLUMNS,
-        ),
-        "lgbm_mult_mae": lambda: LevelNormalizedRegressor(
-            pipeline_factory=lambda: Pipeline([
-                ("imputer", SimpleImputer(strategy="median")),
-                ("model", lgb.LGBMRegressor(
-                    objective="regression_l1",
-                    n_estimators=400,
-                    learning_rate=0.02,
-                    max_depth=5,
-                    num_leaves=23,
-                    min_child_samples=25,
-                    subsample=0.8,
-                    colsample_bytree=0.8,
-                    reg_alpha=0.2,
-                    reg_lambda=3.0,
-                    random_state=random_state,
-                    n_jobs=-1,
-                    verbose=-1,
-                )),
-            ]),
-            shape_columns=SHAPE_FEATURE_COLUMNS,
-        ),
-        "xgb_mult_mae": lambda: LevelNormalizedRegressor(
-            pipeline_factory=lambda: Pipeline([
-                ("imputer", SimpleImputer(strategy="median")),
-                ("model", xgb.XGBRegressor(
-                    objective="reg:absoluteerror",
-                    n_estimators=400,
-                    learning_rate=0.02,
-                    max_depth=4,
-                    min_child_weight=15,
-                    subsample=0.8,
-                    colsample_bytree=0.8,
-                    reg_alpha=0.2,
-                    reg_lambda=3.0,
-                    random_state=random_state,
-                    n_jobs=-1,
-                )),
-            ]),
-            shape_columns=SHAPE_FEATURE_COLUMNS,
-        ),
-        "cb_mult_mae": lambda: LevelNormalizedRegressor(
-            pipeline_factory=lambda: Pipeline([
-                ("imputer", SimpleImputer(strategy="median")),
-                ("model", cb.CatBoostRegressor(
-                    loss_function="MAE",
-                    iterations=600,
-                    learning_rate=0.025,
-                    depth=5,
-                    l2_leaf_reg=6.0,
-                    random_seed=random_state,
-                    verbose=0,
-                )),
-            ]),
-            shape_columns=SHAPE_FEATURE_COLUMNS,
-        ),
+        "ridge_mult_coupled": lambda: CoupledForecastModel(_ridge_pipe, SHAPE_FEATURE_COLUMNS),
+        "rf_mult_coupled": lambda: CoupledForecastModel(lambda: _rf_pipe(random_state), SHAPE_FEATURE_COLUMNS),
+        "lgbm_mult_mae_coupled": lambda: CoupledForecastModel(lambda: _lgbm_pipe(random_state), SHAPE_FEATURE_COLUMNS),
+        "xgb_mult_mae_coupled": lambda: CoupledForecastModel(lambda: _xgb_pipe(random_state), SHAPE_FEATURE_COLUMNS),
+        "cb_mult_mae_coupled": lambda: CoupledForecastModel(lambda: _cb_pipe(random_state), SHAPE_FEATURE_COLUMNS),
     }
 
 
 DEFAULT_MODEL_HALF_LIVES: dict[str, float | None] = {
     "seasonal_trend_baseline": None,
     "seasonal_flat_last_year": None,
-    "ridge_mult": None,
-    "rf_mult": None,
-    "lgbm_mult_mae": None,
-    "xgb_mult_mae": None,
-    "cb_mult_mae": None,
+    "lgbm_mult_mae_uncoupled": None,
+    "ridge_mult_coupled": None,
+    "rf_mult_coupled": None,
+    "lgbm_mult_mae_coupled": None,
+    "xgb_mult_mae_coupled": None,
+    "cb_mult_mae_coupled": None,
 }
 
 ENSEMBLE_CANDIDATES: list[str] = [
     "seasonal_trend_baseline",
-    "lgbm_mult_mae",
-    "xgb_mult_mae",
-    "cb_mult_mae",
-    "rf_mult",
+    "lgbm_mult_mae_coupled",
+    "xgb_mult_mae_coupled",
+    "cb_mult_mae_coupled",
+    "rf_mult_coupled",
 ]
 
 

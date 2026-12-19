@@ -1,4 +1,4 @@
-"""Single-pass Locked TEST evaluation & Kaggle 548-day forecast generator.
+"""Single-pass Locked TEST evaluation & Kaggle 548-day forecast generator (v2.0).
 
 DO NOT EXECUTE until outputs/tables/frozen_protocol.json is committed in git
 and explicit user sign-off is granted at Hard Stop Gate 3.
@@ -31,7 +31,7 @@ from src.config import (
     TEST_START,
 )
 from src.features import make_features
-from src.models import build_model_registry, compute_recency_weights
+from src.models import build_forecast_registry, compute_recency_weights
 
 
 def _canonical_sha256(payload: dict) -> str:
@@ -74,20 +74,17 @@ def _fit_and_predict(
     X_te = te_feat[feat_cols]
     y_r = tr_feat["Revenue"].to_numpy(dtype=float)
     y_c = tr_feat["COGS"].to_numpy(dtype=float)
-    registry = build_model_registry(seed)
+    registry = build_forecast_registry(seed)
 
     def _run_one(mname: str) -> tuple[np.ndarray, np.ndarray]:
         hl = hl_map[mname]
-        mr = registry[mname]()
-        mc = registry[mname]()
+        model = registry[mname]()
         if hl is not None:
             sw = compute_recency_weights(tr_feat["Date"], cutoff_date, hl)
-            mr.fit(X_tr, y_r, sample_weight=sw)
-            mc.fit(X_tr, y_c, sample_weight=sw)
+            model.fit(X_tr, y_r, y_c, sample_weight=sw)
         else:
-            mr.fit(X_tr, y_r)
-            mc.fit(X_tr, y_c)
-        return np.clip(mr.predict(X_te), 0.0, None), np.clip(mc.predict(X_te), 0.0, None)
+            model.fit(X_tr, y_r, y_c)
+        return model.predict(X_te)
 
     if champion == "oof_convex_ensemble":
         pred_r = np.zeros(len(pred_dates_df), dtype=float)
@@ -126,6 +123,7 @@ def evaluate_once() -> None:
 
     results = {
         "evaluated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "protocol_version": protocol["protocol_version"],
         "protocol_sha256": protocol["protocol_sha256"],
         "champion_model": protocol["champion_model"],
         "split": {"train_end": DEV_END, "test_start": TEST_START, "test_end": TEST_END, "test_rows": len(test_df)},

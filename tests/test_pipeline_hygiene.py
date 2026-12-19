@@ -161,6 +161,36 @@ class TestPipelineHygiene(unittest.TestCase):
         rate = (r_cnt / oi_cnt).sort_values(ascending=False)
         self.assertEqual(rate.idxmax(), "S")
 
+    def test_coupled_cogs_ratio_coherence(self) -> None:
+        from src.features import FEATURE_COLUMNS, make_features
+        from src.models import build_forecast_registry
+
+        sales = pd.read_csv(DATA_DIR / "sales.csv", parse_dates=["Date"]).sort_values("Date").reset_index(drop=True)
+        corrupted = sales.copy()
+        corrupted.loc[corrupted["Date"] >= pd.Timestamp("2022-01-01"), ["Revenue", "COGS"]] *= 1000.0
+
+        dev_clean = sales[sales["Date"] <= pd.Timestamp(DEV_END)].copy()
+        dev_corrupt = corrupted[corrupted["Date"] <= pd.Timestamp(DEV_END)].copy()
+        Xc = make_features(dev_clean, dev_clean, history_cutoff_date=DEV_END)
+        Xk = make_features(dev_corrupt, dev_corrupt, history_cutoff_date=DEV_END)
+
+        tr_mask = Xc["Date"] <= pd.Timestamp("2020-12-31")
+        va_mask = Xc["Date"] >= pd.Timestamp("2021-01-01")
+
+        m1 = build_forecast_registry(42)["ridge_mult_coupled"]()
+        m2 = build_forecast_registry(42)["ridge_mult_coupled"]()
+        m1.fit(Xc.loc[tr_mask, FEATURE_COLUMNS], Xc.loc[tr_mask, "Revenue"].to_numpy(), Xc.loc[tr_mask, "COGS"].to_numpy())
+        m2.fit(Xk.loc[tr_mask, FEATURE_COLUMNS], Xk.loc[tr_mask, "Revenue"].to_numpy(), Xk.loc[tr_mask, "COGS"].to_numpy())
+
+        pr1, pc1 = m1.predict(Xc.loc[va_mask, FEATURE_COLUMNS])
+        pr2, pc2 = m2.predict(Xk.loc[va_mask, FEATURE_COLUMNS])
+
+        self.assertTrue(np.all(pr1 > 0) and np.all(pc1 > 0))
+        ratio = pc1 / pr1
+        self.assertTrue(np.all((ratio >= 0.2 - 1e-12) & (ratio <= 2.0 + 1e-12)))
+        self.assertLess(float(np.max(np.abs(pr1 - pr2))), 1e-12)
+        self.assertLess(float(np.max(np.abs(pc1 - pc2))), 1e-12)
+
 
 if __name__ == "__main__":
     unittest.main()

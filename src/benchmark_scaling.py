@@ -1,4 +1,4 @@
-"""Scaling benchmark for leak-free feature + multiplicative model pipeline on DEV replicas."""
+"""Scaling benchmark for leak-free v2.0 feature + coupled multiplicative pipeline on DEV replicas."""
 from __future__ import annotations
 
 import csv
@@ -11,7 +11,7 @@ import pandas as pd
 
 from src.config import BENCHMARK_SCALING_PATH, DEV_END, DEV_GOLD_PATH, OUTPUTS_TABLES, RANDOM_STATE
 from src.features import FEATURE_COLUMNS, make_features
-from src.models import build_model_registry
+from src.models import build_forecast_registry
 
 
 def _peak_rss_mb() -> float:
@@ -44,11 +44,12 @@ def run_benchmark() -> None:
         t_feat = time.perf_counter() - t0
 
         X = feats[FEATURE_COLUMNS]
-        y = feats["Revenue"]
+        y_rev = feats["Revenue"].to_numpy(dtype=float)
+        y_cogs = feats["COGS"].to_numpy(dtype=float)
 
         t1 = time.perf_counter()
-        model = build_model_registry(RANDOM_STATE)["lgbm_mult_mae"]()
-        model.fit(X, y)
+        model = build_forecast_registry(RANDOM_STATE)["lgbm_mult_mae_coupled"]()
+        model.fit(X, y_rev, y_cogs)
         t_fit = time.perf_counter() - t1
 
         rows.append({
@@ -56,7 +57,7 @@ def run_benchmark() -> None:
             "n_rows": len(df_rep),
             "n_features": len(FEATURE_COLUMNS),
             "feature_time_sec": round(t_feat, 4),
-            "lgbm_fit_time_sec": round(t_fit, 4),
+            "lgbm_coupled_fit_time_sec": round(t_fit, 4),
             "total_time_sec": round(t_feat + t_fit, 4),
             "peak_rss_mb": round(_peak_rss_mb(), 2),
             "environment": env_label,
