@@ -1,0 +1,25 @@
+{
+  "evaluated_utc": "2026-12-20T06:30:03Z",
+  "protocol_version": "2.0",
+  "protocol_sha256": "57feb08f0315d730651f11f18222f11ca02d87cb8d740f9fa71a9e19d8801ca3",
+  "champion_model": "lgbm_mult_mae_coupled",
+  "split": {
+    "train_end": "2021-12-31",
+    "test_start": "2022-01-01",
+    "test_end": "2022-12-31",
+    "test_rows": 365
+  },
+  "revenue": {
+    "MAE": 629666.57,
+    "RMSE": 869531.7,
+    "MAPE": 19.86,
+    "R2": 0.7301
+  },
+  "cogs": {
+    "MAE": 593129.86,
+    "RMSE": 811744.88,
+    "MAPE": 20.91,
+    "R2": 0.6903
+  },
+  "combined_MAE": 1222796.43
+}
