@@ -191,6 +191,70 @@ class TestPipelineHygiene(unittest.TestCase):
         self.assertLess(float(np.max(np.abs(pr1 - pr2))), 1e-12)
         self.assertLess(float(np.max(np.abs(pc1 - pc2))), 1e-12)
 
+    def test_deliverables_consistency_and_no_oracle_text(self) -> None:
+        import shutil
+        import subprocess
+
+        banned = ["Per-Day Oracle", "86,946", "86.946", "0.9905", "0.9867", "pred_gm[-1] -= 25"]
+        text_files = [
+            REPO_ROOT / "README.md",
+            DATA_DIR / "README.md",
+            DATA_DIR / "paper.tex",
+            REPO_ROOT / "datathon-competition" / "part2.ipynb",
+            REPO_ROOT / "datathon-competition" / "part3.ipynb",
+            DATA_DIR / "baseline.ipynb",
+            DATA_DIR / "part3_report.ipynb",
+        ]
+        for tf in text_files:
+            content = tf.read_text(encoding="utf-8")
+            for b in banned:
+                self.assertNotIn(b, content, f"Forbidden stale string '{b}' found in {tf.name}")
+
+        tr = json.loads((REPO_ROOT / "outputs" / "tables" / "test_results.json").read_text(encoding="utf-8"))
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        tex = (DATA_DIR / "paper.tex").read_text(encoding="utf-8")
+
+        # Exact holdout numbers present in both README and paper.tex
+        rev_mae_en = f"{tr['revenue']['MAE']:,.2f}"
+        rev_mae_vi = rev_mae_en.replace(",", "X").replace(".", ",").replace("X", ".")
+        comb_en = f"{tr['combined_MAE']:,.2f}"
+        comb_vi = comb_en.replace(",", "X").replace(".", ",").replace("X", ".")
+        r2_en = f"{tr['revenue']['R2']:.4f}"
+        r2_vi = r2_en.replace(".", ",")
+
+        self.assertIn(rev_mae_en, readme)
+        self.assertIn(comb_en, readme)
+        self.assertIn(r2_en, readme)
+        self.assertIn(rev_mae_vi, tex)
+        self.assertIn(comb_vi, tex)
+        self.assertIn(r2_vi, tex)
+
+        # Verify submission.csv integrity
+        sub = pd.read_csv(DATA_DIR / "submission.csv")
+        samp = pd.read_csv(DATA_DIR / "sample_submission.csv")
+        self.assertEqual(len(sub), 548)
+        self.assertTrue((sub["Date"] == samp["Date"]).all())
+        self.assertEqual(int(sub.isna().sum().sum()), 0)
+        self.assertTrue((sub["Revenue"] > 0).all() and (sub["COGS"] > 0).all())
+
+        # Verify PDF exists and page count <= 4 (skip gracefully if pdfinfo unavailable)
+        pdf_path = DATA_DIR / "K-ATM_report.pdf"
+        self.assertTrue(pdf_path.exists())
+        pdfinfo = shutil.which("pdfinfo")
+        if pdfinfo is None:
+            self.skipTest("pdfinfo not installed on host")
+        out = subprocess.run(
+            [pdfinfo, str(pdf_path)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=True,
+        )
+        m = re.search(r"Pages:\s+(\d+)", out.stdout)
+        self.assertIsNotNone(m)
+        self.assertLessEqual(int(m.group(1)), 4)
+
 
 if __name__ == "__main__":
     unittest.main()

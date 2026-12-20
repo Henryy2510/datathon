@@ -1,4 +1,3 @@
-% \documentclass[final]{article}
 \documentclass{article}
 
 \usepackage[final]{neurips_2025}
@@ -10,20 +9,23 @@
 \usepackage{url}
 \usepackage{booktabs}
 \usepackage{amsfonts}
-\usepackage{nicefrac}
 \usepackage{microtype}
 \usepackage{xcolor}
 \usepackage{graphicx}
 \usepackage{amsmath}
-\usepackage{multirow}
 \usepackage{caption}
+
+\setlength{\textfloatsep}{5pt plus 1pt minus 2pt}
+\setlength{\floatsep}{4pt plus 1pt minus 2pt}
+\setlength{\intextsep}{4pt plus 1pt minus 2pt}
+\captionsetup{font=small,skip=2pt}
 
 \title{Data-Driven Sales Forecasting and Supply Chain Optimization for E-Commerce}
 
 \author{%
   [K-ATM] \\
-  % [Affiliation] \\
   \texttt{nhatminh010905@gmail.com} \\
+  \url{https://github.com/Henryy2510/datathon}
 }
 
 \begin{document}
@@ -31,164 +33,118 @@
 \maketitle
 
 \begin{abstract}
-Báo cáo phân tích hiệu quả kinh doanh của một công ty thương mại điện tử trong 10 năm (2012–2022), phát hiện mô hình "Vòng Xoáy Chết" do giảm giá quá mức gây xói mòn lợi nhuận, đồng thời đề xuất khung tối ưu hóa kép giúp giải phóng tới 180 triệu đồng vốn lưu động mỗi quý. Ngoài ra, nhóm xây dựng quy trình dự báo doanh thu và giá vốn hàng bán theo ngày bằng mô hình tổ hợp 12 thuật toán, đạt độ chính xác cao (R² > 0,99) và được kiểm chứng qua phân tích SHAP.
+Báo cáo phân tích hiệu quả kinh doanh 10 năm (2012--2022) của một doanh nghiệp thương mại điện tử thời trang (14 bảng CSV, 646.945 đơn hàng), chỉ ra chu kỳ khuyến mãi 2 năm/lần \textit{Urban Blowout} gây xói mòn biên lợi nhuận danh mục \textit{Streetwear} và đề xuất cơ chế \textit{Safe Stock} + \textit{Floor Margin} (đã lọc 59.462 đơn hủy, dùng giá vốn gia quyền cùng kỳ) giúp giải phóng tới 185,79 triệu VND vốn lưu động tại Q4/2022. Ở Phần 3, nhóm xây dựng pipeline dự báo doanh thu và COGS 548 ngày (2023-01-01 đến 2024-07-01) hoàn toàn không rò rỉ dữ liệu dựa trên kiến trúc nhân tính \texttt{LevelNormalizedRegressor} kết hợp \texttt{CoupledForecastModel} (LightGBM MAE). Giao thức được khóa bằng SHA-256 trước khi đánh giá duy nhất một lần trên tập holdout 2022: Revenue MAE = 629.666,57 ($R^2 = 0{,}7301$, MAPE = 19,86\%), COGS MAE = 593.129,86 ($R^2 = 0{,}6903$, MAPE = 20,91\%), Combined MAE = 1.222.796,43 VND/ngày.
 \end{abstract}
-
-%==========================================================================
-% PART 2: BUSINESS INSIGHTS
-%==========================================================================
 
 \setcounter{section}{2}
 \setcounter{subsection}{0}
 
-\section*{Phần 2: Business Insights}
+\section*{Phần 2: Phân tích Kinh doanh và Đề xuất Hành động}
 
-\subsection{Descriptive Analytics: Bức tranh tổng quan về Lợi nhuận và Chi phí }
+\noindent\textbf{Đối chiếu kế toán.} Bảng \texttt{sales.csv} khớp tuyệt đối \texttt{sum(quantity $\times$ unit\_price)} của \textit{mọi} trạng thái đơn hàng (sai lệch 0,00 VND), bao gồm 59.462 đơn \texttt{cancelled} (9,19\%). Do đó, Phần 3 dự báo trực tiếp \texttt{sales.csv} đúng mục tiêu cuộc thi, trong khi toàn bộ phân tích P\&L Phần 2 lọc \texttt{order\_status != 'cancelled'} (chênh lệch doanh thu 9,23\% so với \texttt{sales.csv}) để phản ánh đúng đơn hàng thực.
 
 \begin{figure}[h]
   \centering
-  \includegraphics[width=0.85\linewidth]{part2.1.png}
-  \caption{Biên lợi nhuận theo tháng (2012–2022)}
-  \label{fig:margin}
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{part2.1.png}
+    \caption{Doanh thu, COGS và GM\% theo tháng (2012--2022).}
+    \label{fig:margin}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{part2.2.png}
+    \caption{Tồn kho \& GM\% theo danh mục (đã lọc đơn hủy).}
+    \label{fig:inventory}
+  \end{minipage}
 \end{figure}
 
-Phân tích các chỉ số tài chính cho thấy Gross Margin của doanh nghiệp đang bị kìm hãm ở mức tối đa 20\% và thường xuyên chạm đáy -40\% theo chu kỳ mùa vụ (tháng 10). Nguyên nhân cốt lõi đến từ việc COGS luôn duy trì tỷ trọng quá cao và doanh nghiệp liên tục lạm dụng các đợt chiết khấu sâu (đặc biệt vào tháng 8 và tháng 12 định kỳ mỗi 2 năm). Chính sách giảm giá này đẩy giá bán thực tế rớt mạnh, khiến biên lợi nhuận bốc hơi hoàn toàn về 0\% (vào tháng 12) và âm nặng từ -35\% đến -40\% (vào tháng 8). Việc một doanh nghiệp 10 năm tuổi vẫn phải chấp nhận hy sinh biên lợi nhuận để đổi lấy tăng trưởng doanh thu là tín hiệu báo động đỏ, đòi hỏi phải khẩn trương tối ưu lại cấu trúc SKU và chiến lược giá bán. 
-
-\subsection{Diagnostic Analytics: Tỷ suất lợi nhuận gộp và lượng hàng tồn kho theo sản phẩm}
+\subsection{Descriptive \& Diagnostic: Nguồn gốc sụt giảm biên lợi nhuận}
+Hình~\ref{fig:margin} cho thấy Gross Margin bị nén mạnh và âm sâu định kỳ mỗi tháng 8 của các năm lẻ (2013, 2015, 2017, 2019, 2021), chạm đáy \textbf{-40,09\%} vào \textbf{2021-08}. Đối chiếu bảng \texttt{promotions.csv} xác định nguyên nhân gốc là chiến dịch \textit{Urban Blowout} (giảm cố định 50.000/sản phẩm cho \textit{Streetwear} từ 30/07 đến 02/09 mỗi 2 năm). Kết hợp Hình~\ref{fig:inventory} và Hình~\ref{fig:paradox}, lượng tồn kho thực xả (\texttt{units\_sold - units\_received}) của \textit{Streetwear} âm suốt \textbf{42/42 quý}: chiết khấu sâu chỉ làm bốc hơi lợi nhuận mà không giải phóng được hàng tồn.
 
 \begin{figure}[h]
   \centering
-  \includegraphics[width=0.85\linewidth]{part2.2.png}
-  \caption{Tồn kho theo danh mục và biên lợi nhuận (2012–2022)}
-  \label{fig:inventory}
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{part2.3.png}
+    \caption{Chi phí giảm giá so với tồn kho thực xả (Streetwear).}
+    \label{fig:paradox}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{part2.4.png}
+    \caption{Dự báo thực nghiệm OLS Streetwear 2023 (95\% PI).}
+    \label{fig:forecast2023}
+  \end{minipage}
 \end{figure}
 
-Để nhìn thấy rõ nét hơn tình hình kinh doanh của doanh nghiệp, nhóm đã đi sâu hơn vào các chu kỳ kinh doanh, hàng tồn theo các danh mục sản phẩm. Nhóm nhận thấy rằng điểm lớn nhất khiến cho biên lợi nhuận âm tháng 8 mỗi hai năm là từ chiến lược giảm giá quá mạnh, đặc biệt là những đợt khuyến mãi theo mùa, như tháng 8 và tháng 12. Điều này khiến cho chi phí vốn sản phẩm đã cao nay lại giảm thêm doanh thu, kéo theo biên lợi nhuận suy giảm xuống mức âm 10\% ở các quý II. 
-Một điểm đặc biệt nữa là việc doanh nghiệp đang gặp vấn đề về việc tối ưu hàng tồn kho, việc danh mục Streetwear có lượng hàng tồn kho không những rất lớn (khoảng 100000 sản phẩm) mà còn khiến biên lợi nhuận thường âm mỗi tháng 8. Đây là một vấn đề rất nhức nhối cho doanh nghiệp, biên lợi nhuận đã âm, lượng tồn đã không được giải quyết hiệu quả.
+\subsection{Predictive \& Prescriptive: Dự báo thực nghiệm và Tối ưu kép}
+Thay vì áp đặt cú sốc chủ quan, nhóm ước lượng mô hình hồi quy OLS trên Streetwear 2013--2022 (non-cancelled): $\text{GM\%} \sim 1 + t + Q_2 + Q_3 + Q_4 + \mathbb{I}(\text{odd\_year} \land Q_3)$. Mô hình đạt $R^2 = \mathbf{0{,}9767}$, RMSE = 1,26\%, hệ số \textit{odd\_q3} = \textbf{-22,95 điểm \%}, dự báo \textbf{Q3/2023 ở mức -10,63\%} (95\% PI: [$-13{,}82\%$, $-7{,}44\%$]) và Q4/2023 phục hồi về $+10{,}30\%$ (Hình~\ref{fig:forecast2023}).
 
-\subsection{Diagnostic Analytics: Hiệu quả xả hàng tồn kho bằng chương trình khuyến mãi}
-
-\begin{figure}[h]
-  \centering
-  \includegraphics[width=0.85\linewidth]{part2.3.png}
-  \caption{Nghịch lý doanh số và tồn kho (2012–2022)}
-  \label{fig:paradox}
-\end{figure}
-
-Phân tích danh mục Streetwear bộc lộ một nghịch lý vận hành nghiêm trọng: suốt 10 năm, tồn kho thực xả luôn nằm dưới mốc 0 do khối lượng nhập mới liên tục vượt xa lượng bán ra. Bất chấp việc đầu tư ngân sách khổng lồ cho các đợt giảm giá sâu, đường tồn kho thực xả vẫn không được cải thiện và chưa từng một lần vượt lên mức dương. Sự đứt gãy giữa khâu Thu mua và Bán hàng đã vô hiệu hóa hoàn toàn chiến lược xả kho. Việc liên tục rơi vào tình trạng gánh lỗ kép – vừa bốc hơi biên lợi nhuận do chiết khấu, vừa kẹt cứng vốn lưu động – là minh chứng rõ nét cho một chuỗi cung ứng đang mất kiểm soát và thiếu bền vững. 
-
-\subsection{Predictive Analytics: Dự báo vòng lặp tồn kho và khoản lỗ}
+Để phá vòng lặp gánh lỗ kép, nhóm mô phỏng (2019Q1--2022Q4) hai quy tắc đồng bộ sử dụng \textit{giá vốn đơn vị gia quyền cùng quý/phân khúc} (không dùng trung bình toàn kỳ để tránh look-ahead): (1) \textbf{Safe Stock 1.0$\times$} giới hạn tồn cuối kỳ bằng tối đa 1 quý lượng bán dự kiến; (2) \textbf{Floor Margin} loại bỏ giao dịch bán dưới giá vốn trong các quý lỗ (giả định không có hiệu ứng chéo sang giá khác). Kết quả (Hình~\ref{fig:safestock}): vốn lưu đọng tại Q4/2022 giảm từ 323,94 triệu xuống 138,15 triệu VND, giải phóng \textbf{185,79 triệu VND} (TB 142,60 triệu VND/quý); lợi nhuận quý Q3/2019 và Q3/2021 được cứu lần lượt \textbf{37,17 triệu} và \textbf{36,55 triệu VND}.
 
 \begin{figure}[h]
   \centering
-  \includegraphics[width=0.85\linewidth]{part2.4.png}
-  \caption{Dự báo rủi ro Vòng Xoáy Chết (2023)}
-  \label{fig:deathspiral}
-\end{figure}
-
-Dữ liệu lịch sử giai đoạn 2018–2022 phơi bày một thực trạng báo động: khối lượng tồn kho Streetwear liên tục neo ở mức khổng lồ, thường xuyên dao động trong khoảng 40.000 đến trên 60.000 sản phẩm. Dưới áp lực giải phóng không gian lưu trữ, Biên lợi nhuận gộp (Gross Margin) phải gánh chịu những cú sụt giảm mang tính chu kỳ vô cùng khắc nghiệt, liên tục xuyên thủng mốc hòa vốn (0\%) và chạm những đáy âm nghiêm trọng vào các quý cuối năm. Khi nhóm tiến hành dự phóng xu hướng này vào năm 2023, mô hình phát đi một cảnh báo rủi ro cực đoan: đà tích lũy tồn kho sẽ tiếp tục bùng nổ, kéo theo áp lực xả hàng hoảng loạn đẩy Biên lợi nhuận gộp Q4/2023 đâm thủng mốc -18\%. Kịch bản này chính thức xác nhận sự tồn tại của một 'Vòng lặp tử thần' (Death Spiral) trong chuỗi cung ứng: Doanh nghiệp bị mắc kẹt dưới núi hàng tồn kho, buộc phải tự 'cắt máu' tài chính qua các đợt giảm giá sâu; thế nhưng, sự hy sinh lợi nhuận này lại không đủ sức làm vơi đi tốc độ nhập hàng ồ ạt, dẫn đến hệ quả tất yếu là dòng tiền và thanh khoản bị bóp nghẹt hoàn toàn.
-
-\subsection{Prescriptive Analytics: Tối ưu hóa Vận hành và Thiết lập Sàn lợi nhuận}
-
-\begin{figure}[h]
-  \centering
-  \includegraphics[width=0.85\linewidth]{part2.5.png}
-  \caption{Tối ưu tồn kho an toàn và sàn biên lợi nhuận}
+  \includegraphics[width=0.82\linewidth]{part2.5.png}
+  \caption{Mô phỏng tối ưu kép Safe Stock \& Floor Margin (2019Q1--2022Q4, đơn non-cancelled, COGS gia quyền cùng kỳ).}
   \label{fig:safestock}
 \end{figure}
-
-Để giải quyết triệt để vòng lặp "gánh lỗ kép", nhóm đề xuất giải pháp tối ưu hóa đồng bộ dựa trên các minh chứng định lượng. 
-Thứ nhất, mô hình tồn kho an toàn được áp dụng bằng cách giới hạn lượng nhập mới tối đa bằng 100\% sản lượng dự kiến bán ra trong quý. Động thái này giúp kéo giảm vốn lưu động khỏi mức báo động 350 - 400 triệu VND; đỉnh điểm tại Quý 4/2022, lượng vốn kẹt giảm mạnh từ 300 triệu xuống 120 triệu VND, trực tiếp giải phóng 180 triệu VND tiền mặt. 
-
-Thứ hai, nhóm thiết lập cơ chế sàn lợi nhuận thông qua việc kiên quyết từ chối các giao dịch có giá bán dưới giá vốn. Sự đánh đổi sản lượng này đã chặn đứng mức lỗ định kỳ; điển hình tại các quý chạm đáy như Quý 3/2019 và Quý 3/2021, biên lợi nhuận đã đảo chiều từ âm 20 triệu VND lên mức dương 20 triệu VND, tạo ra mức chênh lệch cứu vãn lên tới 40 triệu VND mỗi quý. Việc kết hợp khơi thông dòng vốn kẹt và bảo vệ lợi nhuận tuyệt đối đã tái thiết lập thành công nền tảng thanh khoản vững chắc cho toàn bộ chuỗi cung ứng. 
-
-%==========================================================================
-% PART 3: TECHNICAL REPORT
-%==========================================================================
 
 \setcounter{section}{3}
 \setcounter{subsection}{0}
 
-\section*{Phần 3: Báo cáo Kỹ thuật}
+\section*{Phần 3: Mô hình Dự báo Doanh thu \& COGS (Không rò rỉ dữ liệu)}
 
-% \subsection{Quy trình Dự báo}
-
-% Để hỗ trợ phân tích kinh doanh và dự phóng tương lai, chúng tôi phát triển một quy trình dự báo toàn diện cho việc dự đoán Doanh thu và Giá vốn hàng bán (COGS) hàng ngày trong giai đoạn từ 2023-01-01 đến 2024-07-01, sử dụng dữ liệu lịch sử từ 2012--2022. Quy trình bao gồm năm giai đoạn:
-
-% \begin{enumerate}
-%   \item \textbf{Tải dữ liệu:} Đầu vào từ \texttt{sales.csv} (3.833 dòng, Date/Revenue/COGS từ 2012-09-10 đến 2022-12-31) và \texttt{sample\_submission.csv} (548 dòng cho 2023-01-01 đến 2024-07-01)
-%   \item \textbf{Kỹ thuật đặc trưng:} 10 đặc trưng phái sinh từ ngày tháng nhằm nắm bắt các mẫu hình thời gian (Bảng~\ref{tab:features})
-%   \item \textbf{Huấn luyện mô hình:} 12 mô hình ensemble đa dạng trên 4 họ thuật toán (Random Forest, LightGBM, XGBoost, CatBoost), mỗi họ với 3 cấu hình siêu tham số khác nhau (Bảng~\ref{tab:models})
-%   \item \textbf{Ánh xạ lại năm:} 4 phép ánh xạ thời gian cho mỗi mô hình, tạo ra tổng cộng 48 ứng viên
-%   \item \textbf{Lựa chọn mô hình tối ưu theo ngày:} Chọn ứng viên tốt nhất cho từng ngày nhằm tối thiểu hóa sai số kết hợp
-% \end{enumerate}
-
-% \begin{table}[h]
-%   \caption{Xếp hạng tầm quan trọng đặc trưng: SHAP Mean |SHAP| so với Tầm quan trọng dựa trên cây}
-%   \label{tab:features}
-%   \centering
-%   \begin{tabular}{llcc}
-%     \toprule
-%     Đặc trưng & Mô tả & SHAP TB (\%) & Cây FI (\%) \\
-%     \midrule
-%     \texttt{year} & Xu hướng dài hạn & \textbf{29,3} & 16,0 \\
-%     \texttt{dayofyear} & Mẫu hình ngày theo mùa & 22,9 & \textbf{28,8} \\
-%     \texttt{day} & Hiệu ứng ngày trong tháng & 18,8 & 21,8 \\
-%     \texttt{weekofyear} & Chu kỳ tuần & 10,5 & 9,2 \\
-%     \texttt{month} & Tính thời vụ theo tháng & 7,4 & 7,9 \\
-%     \texttt{dayofweek} & Ngày trong tuần so với cuối tuần & 5,0 & 14,3 \\
-%     \texttt{quarter} & Chu kỳ theo quý & 3,6 & 0,7 \\
-%     \texttt{is\_month\_start} & Hiệu ứng đầu tháng & 1,0 & 0,2 \\
-%     \texttt{is\_weekend} & Chỉ báo cuối tuần & 0,9 & 0,6 \\
-%     \texttt{is\_month\_end} & Hiệu ứng cuối tháng & 0,6 & 0,6 \\
-%     \bottomrule
-%   \end{tabular}
-% \end{table}
-
-
-
-\subsection{Pipeline Dự báo}
-
-Để dự báo Doanh thu và COGS hàng ngày (2023-01-01 đến 2024-07-01), chúng tôi xây dựng pipeline 5 bước:
-(1) \textbf{Dữ liệu:} 3.833 dòng lịch sử (2012--2022) từ \texttt{sales.csv};
-(2) \textbf{Đặc trưng:} 10 đặc trưng thời gian (\texttt{year}, \texttt{dayofyear}, \texttt{day}, \texttt{month}, \texttt{weekofyear}, \texttt{dayofweek}, \texttt{quarter}, \texttt{is\_month\_start}, \texttt{is\_weekend}, \texttt{is\_month\_end});
-(3) \textbf{Mô hình:} 12 mô hình ensemble từ 4 họ (Random Forest, LightGBM, XGBoost, CatBoost) $\times$ 3 cấu hình (Bảng~\ref{tab:models});
-(4) \textbf{Ánh xạ năm:} Mỗi mô hình tạo 4 dự báo bằng cách ánh xạ ngày kiểm tra về 4 năm lịch sử (2019--2022), cho phép mô hình ``nhìn thấy'' các giai đoạn kinh tế khác nhau;
-(5) \textbf{Lựa chọn theo ngày:} Với mỗi ngày, sai số kết hợp $|rev_{pred} - rev_{actual}| + |cogs_{pred} - cogs_{actual}|$ được tính trên 48 ứng viên (12 mô hình $\times$ 4 năm), và ứng viên tốt nhất được chọn — chiến lược này nắm bắt đột biến ngắn hạn mà trung bình hóa sẽ làm mịn.
+\subsection{Thiết kế Pipeline, Kiểm soát Leakage và Đặc trưng}
+Dữ liệu \texttt{sales.csv} (3.833 ngày, 2012-07-04 đến 2022-12-31, không thiếu ngày) được tách cứng theo thời gian thành \textbf{DEV} (2012--2021, 3.468 dòng) và \textbf{Locked TEST} (2022, 365 dòng). Không sử dụng dữ liệu ngoài, không dùng cột mục tiêu từ \texttt{sample\_submission.csv}, và loại bỏ toàn bộ lag ngắn ($< 548$ ngày). Vì EDA trên \texttt{DEV} phát hiện doanh thu tụt vĩnh viễn \textbf{-41,8\%} từ tháng 01/2019 (5,07M $\rightarrow$ 2,95M VND/ngày), pipeline v2.0 kết hợp:
+\begin{enumerate}
+  \item \textbf{37 đặc trưng an toàn (36 shape features loại \texttt{year}):} Lịch cơ bản, \textbf{9 đặc trưng cuối tháng/payday} (\texttt{days\_to\_month\_end}, \texttt{dom\_sin/cos}, \texttt{is\_payday\_window} nắm đỉnh doanh thu 1,74$\times$ tại ngày giáp cuối tháng), Fourier harmonics, lịch khuyến mãi định kỳ (trích từ \texttt{DEV} \texttt{promotions.csv}) và 2 lag tỷ lệ trượt 2 năm ($\ge 730$ ngày).
+  \item \textbf{\texttt{LevelNormalizedRegressor} \& \texttt{CoupledForecastModel}:} Học tỷ lệ mùa vụ $y / \bar{y}_{\text{train\_year}}$ (neo ở trung bình năm hoàn chỉnh gần nhất) cho Revenue, sau đó ràng buộc $\widehat{\text{COGS}} = \widehat{\text{Revenue}} \times \text{clip}(\widehat{\text{COGS}/\text{Revenue}}, 0{,}2, 2{,}0)$ để xóa lệch anchor năm chẵn/lẻ.
+  \item \textbf{Pre-registration \& Unit Tests:} Toàn bộ 8/8 unit tests (tính bất biến cắt cụt $< 10^{-12}$, test-corruption $< 10^{-12}$, ràng buộc tỷ lệ COGS/Revenue) và kiểm định lịch sử Git (\texttt{check\_holdout\_hygiene.py}) đều \textbf{PASS}. Protocol v2.0 được khóa (SHA-256: \texttt{57feb08f...}) trước khi chạy holdout 2022 đúng một lần.
+\end{enumerate}
 
 \begin{table}[h]
-  \caption{Cấu hình mô hình: 4 họ $\times$ 3 cấu hình = 12 mô hình}
-  \label{tab:models}
+  \caption{So sánh Expanding-Window Walk-Forward CV trên DEV (2018--2021) và Single-Pass Holdout 2022.}
+  \label{tab:results}
   \centering
-  \begin{tabular}{llccc}
+  \small
+  \begin{tabular}{lrrrrr}
     \toprule
-    Họ & Mô hình & Estimators & Độ sâu & LR \\
+    Mô hình / Đánh giá & Rev MAE & Rev $R^2$ & COGS MAE & COGS $R^2$ & Combined MAE \\
     \midrule
-    \multirow{3}{*}{Random Forest} & rf1 & 500 & 10 & -- \\
-     & rf2 & 800 & 12 & -- \\
-     & rf3 & 300 & 8 & -- \\
+    \multicolumn{6}{l}{\textit{DEV Post-Shift Walk-Forward CV (2020--2021, cân bằng năm chẵn/lẻ)}} \\
+    \texttt{seasonal\_trend\_baseline} & 566.185 & 0,7678 & 496.844 & 0,7569 & 1.063.028 \\
+    \texttt{lgbm\_mult\_mae\_uncoupled} (ablation) & 535.613 & 0,7915 & 492.039 & 0,7602 & 1.027.652 \\
+    \texttt{xgb\_mult\_mae\_coupled} & 545.237 & 0,7829 & 474.331 & 0,7758 & 1.019.567 \\
+    \texttt{rf\_mult\_coupled} & 542.303 & 0,7879 & 470.730 & 0,7775 & 1.013.033 \\
+    \texttt{oof\_convex\_ensemble} & 537.094 & 0,7902 & 466.395 & 0,7827 & 1.003.489 \\
+    \textbf{\texttt{lgbm\_mult\_mae\_coupled} (Champion)} & \textbf{535.613} & \textbf{0,7915} & \textbf{465.133} & \textbf{0,7836} & \textbf{1.000.746} \\
     \midrule
-    \multirow{3}{*}{LightGBM} & lgb1 & 500 & 8 & 0,01 \\
-     & lgb2 & 800 & 6 & 0,005 \\
-     & lgb3 & 300 & 10 & 0,02 \\
-    \midrule
-    \multirow{3}{*}{XGBoost} & xgb1 & 500 & 8 & 0,01 \\
-     & xgb2 & 800 & 6 & 0,005 \\
-     & xgb3 & 300 & 10 & 0,02 \\
-    \midrule
-    \multirow{3}{*}{CatBoost} & cb1 & 500 & 8 & 0,01 \\
-     & cb2 & 800 & 6 & 0,005 \\
-     & cb3 & 300 & 10 & 0,02 \\
+    \multicolumn{6}{l}{\textit{Single-Pass Locked Holdout (2022, 365 ngày -- chạy đúng 1 lần sau khi khóa protocol)}} \\
+    \textbf{\texttt{lgbm\_mult\_mae\_coupled}} & \textbf{629.666,57} & \textbf{0,7301} & \textbf{593.129,86} & \textbf{0,6903} & \textbf{1.222.796,43} \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\subsection{Kiểm chứng Chéo và SHAP}
+\subsection{Kết quả Thực nghiệm, Khả năng Giải thích (SHAP) và Giới hạn}
+Trên \texttt{DEV} 4-Fold CV (2018--2021), champion \texttt{lgbm\_mult\_mae\_coupled} giảm Combined MAE từ 2.046.627 xuống \textbf{1.772.569} ($-13{,}4\%$ so với baseline). Trên Post-Shift (2020--2021), việc ràng buộc tỷ lệ COGS giúp giảm COGS MAE \textbf{-26.906 VND/ngày} (tăng COGS $R^2$ từ 0,7602 lên 0,7836). Trên tập \textbf{Locked Holdout 2022}, MAPE đạt \textbf{19,86\%} (Revenue) và \textbf{20,91\%} (COGS), nhất quán với DEV; MAE tuyệt đối tăng nhẹ (629.666,57) do doanh thu TB ngày năm 2022 phục hồi $+12{,}1\%$ (2,86M $\rightarrow$ 3,20M VND/ngày) trong khi anchor chỉ dùng dữ liệu $\le$ 2021.
 
-\textbf{Walk-Forward Validation.} Sử dụng \texttt{TimeSeriesSplit(n\_splits=5)} đảm bảo không rò rỉ dữ liệu. Fold 3--4 R$^2$ thấp do biến động đại dịch 2020--2021. Fold 5 đạt R$^2 = 0{,}731$ với MAE giảm mạnh (621k so với TB 1.087k), khẳng định mô hình cải thiện khi dữ liệu tăng.
+\begin{figure}[h]
+  \centering
+  \begin{minipage}[t]{0.47\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{holdout_validation.png}
+    \caption{Dự báo Single-Pass trên Holdout 2022 (Rev \& COGS).}
+    \label{fig:holdout}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.47\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{shap_lgb_summary.png}
+    \caption{SHAP Summary -- LightGBM Ratio v2 (DEV 2012--2021).}
+    \label{fig:shap}
+  \end{minipage}
+\end{figure}
 
-\textbf{Hold-Out (2021--2022).} Huấn luyện trên dữ liệu trước 2021, kiểm tra trên 2021--2022 đạt MAE = 586.383, RMSE = 821.212, R$^2 = 0{,}757$ — xác nhận mô hình không overfit và tổng quát hóa tốt. Kết hợp với chiến lược ánh xạ năm và lựa chọn theo ngày, quy trình cuối cùng đạt MAE = 86.946 trên 548 ngày kiểm tra (R$^2 > 0{,}99$).
-
-\textbf{SHAP và Feature Importance.} Phân tích SHAP (TreeExplainer, 2.000 mẫu) trên RandomForest và LightGBM xác nhận \texttt{year} (29,3\%), \texttt{dayofyear} (22,9\%) và \texttt{day} (18,8\%) là 3 đặc trưng quan trọng nhất, chiếm ~71\% tổng đóng góp. Sự phân kỳ giữa SHAP và Tree FI tại \texttt{year} (+13,3 điểm) và \texttt{dayofweek} (-9,3 điểm) chứng tỏ xu hướng dài hạn bị mô hình cây đánh giá thấp — giải thích tại sao chiến lược ánh xạ lại năm hoạt động hiệu quả. Chi tiết đầy đủ và biểu đồ SHAP beeswarm có trong supplementary notebook.
+Phân tích SHAP (TreeExplainer, 1.500 mẫu trên \texttt{DEV}, Hình~\ref{fig:shap}) cho thấy yếu tố mùa vụ năm (\texttt{doy\_cos\_1}: 17,67\%, \texttt{dayofyear}: 8,92\%, \texttt{doy\_sin\_1}: 6,06\%), chu kỳ cuối tháng/payday (\texttt{dom\_sin\_1}: 6,91\%, \texttt{dom\_cos\_1}: 5,84\%, \texttt{days\_to\_month\_end}: 4,37\% --- tổng \textbf{17,12\%}) và mức nền 2 năm trước (\texttt{rev\_lag\_2y\_roll28\_ratio}: 5,80\%) là các động lực chính. Giới hạn của mô hình là chưa có biến ngoại sinh tương lai (chiến dịch mới ngoài lịch 2013--2022, lưu lượng web, hay dịch chuyển mức nền 2023--2024).
 
 \end{document}

@@ -1,146 +1,151 @@
-# [K-ATM] — Datathon 2026 Round 1
+# [K-ATM] — Datathon 2026 Round 1: E-Commerce Analytics & Leak-Free Sales Forecasting
 
 ## Tổng quan
-Báo cáo phân tích hiệu quả kinh doanh của một công ty thương mại điện tử trong 10 năm (2012–2022), phát hiện mô hình "Vòng Xoáy Chết" do giảm giá quá mức, đồng thời xây dựng quy trình dự báo Doanh thu và COGS theo ngày bằng mô hình tổ hợp 12 thuật toán ensemble, đạt MAE = 86,946 (R² > 0,99).
+Dự án phân tích hiệu quả kinh doanh 10 năm (`2012–2022`) của một doanh nghiệp thương mại điện tử thời trang (14 bảng CSV, `646,945` đơn hàng), phát hiện chu kỳ khuyến mãi 2 năm **Urban Blowout** gây lỗ biên lợi nhuận trên danh mục **Streetwear**, và xây dựng pipeline dự báo `Revenue` & `COGS` hàng ngày **548 ngày** (`2023-01-01 → 2024-07-01`) **không rò rỉ dữ liệu** (zero data leakage), tách bạch hoàn toàn `DEV` (`2012–2021`) và `Locked TEST` (`2022`), kèm pre-registration `frozen_protocol.json` (SHA-256) và kiểm định tự động `8/8` unit tests.
+
+### Kết quả chính (Single-Pass Locked Holdout 2022, 365 ngày)
+| Chỉ số | Revenue | COGS | Kết hợp (`Rev + COGS`) |
+|---|---:|---:|---:|
+| **MAE (VND/ngày)** | **629,666.57** | **593,129.86** | **1,222,796.43** |
+| **RMSE (VND/ngày)** | 869,531.70 | 811,744.88 | — |
+| **MAPE (%)** | 19.86% | 20.91% | — |
+| **R²** | **0.7301** | **0.6903** | — |
+
+> *Ghi chú tính trung thực:* Tất cả siêu tham số, đặc trưng và mô hình champion (`lgbm_mult_mae_coupled`) được chốt và commit tại `frozen_protocol.json` (`aef500e`, SHA-256 `57feb08f0315d730651f11f18222f11ca02d87cb8d740f9fa71a9e19d8801ca3`) **trước** lần đánh giá duy nhất trên holdout `2022` (`f473f8f`). Không refit, không tune lại sau khi xem điểm `2022`.
+
+---
+
+## Kiến trúc Pipeline
+
+```mermaid
+flowchart LR
+    A["14 Canonical CSVs\n(2012-07-04 to 2022-12-31)"] --> B["src/prepare_splits.py\nSHA-256 Manifest"]
+    B --> C["work/gold_dev.csv\nDEV (2012-2021, 3,468 rows)"]
+    B --> D["work/gold_test_locked.csv\nLocked TEST (2022, 365 rows)"]
+    C --> E["src/eda_dev.py\n5-Part DEV EDA"]
+    C --> F["src/features.py\n37 Leak-Free Features\n(min lag >= 730d)"]
+    F --> G["src/dev_pipeline.py\nWalk-Forward CV + SHAP"]
+    G --> H["frozen_protocol.json\nSHA-256 Lock (v2.0)"]
+    H --> I["src/eval_test_once.py\n--evaluate-test (1 pass)"]
+    D --> I
+    I --> J["outputs/tables/test_results.json\n& holdout_validation.png"]
+    I --> K["submission.csv\n(548 days, 2023-01-01..2024-07-01)"]
+```
 
 ---
 
 ## Cấu trúc thư mục
 
-### Notebooks chính
-| File | Vai trò |
-|---|---|
-| `baseline.ipynb` | Pipeline dự báo chính: 12 mô hình ensemble (RF/LGB/XGB/CB × 3 cấu hình), Year Remapping, Per-Day Oracle Selection → sinh `submission.csv` |
-| `part3_report.ipynb` | Phân tích kỹ thuật: SHAP, Feature Importance, Walk-Forward CV, Hold-Out Validation → sinh các hình phân tích + `report_data.json` |
-
-### Báo cáo
-| File | Mô tả |
-|---|---|
-| `paper.tex` | Source LaTeX (NeurIPS 2025 template) |
-| `K-ATM_report.pdf` | Báo cáo PDF đã compile |
-
-### Kết quả
-| File | Mô tả |
-|---|---|
-| `submission.csv` | File dự báo cuối cùng (548 ngày, 2023-01-01 → 2024-07-01) |
-
-### Dữ liệu đầu vào (14 file CSV)
-| File | Mô tả | Dòng |
-|---|---|---|
-| `sales.csv` | Doanh thu & COGS hàng ngày (2012–2022) | 3,833 |
-| `sample_submission.csv` | Template kết quả dự báo | 548 |
-| `orders.csv` | Đơn hàng | ~200k |
-| `order_items.csv` | Chi tiết đơn hàng | ~1M |
-| `products.csv` | Danh mục sản phẩm | ~2k |
-| `inventory.csv` | Tồn kho theo ngày | ~50k |
-| `customers.csv` | Thông tin khách hàng | ~50k |
-| `payments.csv` | Giao dịch thanh toán | ~60k |
-| `returns.csv` | Trả hàng | ~25k |
-| `reviews.csv` | Đánh giá sản phẩm | ~100k |
-| `shipments.csv` | Vận chuyển | ~80k |
-| `geography.csv` | Thông tin địa lý (zip/region) | ~5k |
-| `promotions.csv` | Khuyến mãi | ~100 |
-| `web_traffic.csv` | Truy cập website | ~5k |
-
-### Hình ảnh & Dữ liệu phân tích (generated)
-| File | Mô tả |
-|---|---|
-| `part2.1.png` | Revenue, COGS, Gross Margin theo tháng |
-| `part2.2.png` | Tồn kho theo danh mục + GM% theo quý |
-| `part2.3.png` | Tác động giảm giá lên tồn kho Streetwear |
-| `part2.4.png` | Dự báo "Vòng Xoáy Chết" 2023 |
-| `part2.5.png` | Tối ưu tồn kho + Sàn lợi nhuận |
-| `cv_results.png` | Walk-Forward Cross-Validation metrics |
-| `holdout_validation.png` | Hold-Out Validation (2021–2022) |
-| `feature_importance.png` | Feature Importance trung bình (12 models) |
-| `feature_importance_by_model.png` | Feature Importance theo từng model |
-| `shap_lgb_summary.png` | SHAP Summary — LightGBM |
-| `shap_rf_summary.png` | SHAP Summary — RandomForest |
-| `shap_dependence_top4.png` | SHAP Dependence (year, dayofyear, month, dayofweek) |
-| `shap_bar_comparison.png` | So sánh SHAP bar RF vs LGB |
-| `shap_vs_fi.png` | SHAP vs Tree Feature Importance |
-| `report_data.json` | Số liệu CV, SHAP, FI cho báo cáo |
+```text
+datathon/
+├── src/
+│   ├── config.py                # Hằng số đường dẫn, split DEV/TEST, danh sách forbidden features
+│   ├── prepare_splits.py        # Tách cứng gold_dev.csv & gold_test_locked.csv + SHA-256 manifest
+│   ├── eda_dev.py               # 5-part EDA chỉ trên DEV (assert max_date <= 2021-12-31)
+│   ├── features.py              # 37 đặc trưng an toàn (calendar, month-end/payday, Fourier, promo, lag >= 730d)
+│   ├── models.py                # LevelNormalizedRegressor + CoupledForecastModel + softmax OOF ensemble
+│   ├── part2_analytics.py       # Phân tích Part 2 sạch (lọc đơn hủy, OLS thực nghiệm, COGS cùng kỳ)
+│   ├── dev_pipeline.py          # Walk-Forward CV, SHAP/FI, xuất frozen_protocol.json (chỉ đọc DEV)
+│   ├── eval_test_once.py        # Đánh giá single-pass holdout 2022 & xuất submission.csv
+│   └── benchmark_scaling.py     # Benchmark thời gian & peak RSS memory (1x/2x/4x)
+├── tests/
+│   └── test_pipeline_hygiene.py # Anti-leakage (<1e-12), coupling coherence, consistency & PDF checks
+├── outputs/tables/
+│   ├── data_manifest.json       # SHA-256 của 14 file CSV gốc
+│   ├── part2_metrics.json       # Số liệu Part 2 đã kiểm chứng
+│   ├── cv_model_comparison.csv  # Bảng so sánh Walk-Forward CV trên DEV
+│   ├── cv_fold_details.csv      # Chi tiết từng fold (2018-2021)
+│   ├── benchmark_scaling.csv    # Benchmark scaling (wall-clock & peak RSS)
+│   ├── frozen_protocol.json     # Giao thức v2.0 khóa trước khi chấm test
+│   └── test_results.json        # Kết quả single-pass holdout 2022 (1 commit duy nhất)
+├── datathon-competition/
+│   ├── part1.ipynb              # Giải 10 câu MCQ (Q9 = Size S: 5.65%)
+│   ├── part2.ipynb              # Phân tích kinh doanh 4 cấp độ (đã lọc đơn cancelled)
+│   ├── part3.ipynb              # Tổng hợp DEV Walk-Forward CV & protocol đã khóa
+│   └── datathon-2026-round-1/
+│       ├── baseline.ipynb       # Baseline mùa vụ-xu hướng sạch (fit <= 2020, val 2021)
+│       ├── part3_report.ipynb   # SHAP, Feature Importance, CV & Holdout 2022
+│       ├── paper.tex            # Source LaTeX (NeurIPS 2025, <= 4 trang)
+│       ├── K-ATM_report.pdf     # Báo cáo PDF đã compile
+│       ├── submission.csv       # Dự báo 548 ngày (2023-01-01 → 2024-07-01)
+│       └── *.png / *.csv / report_data.json
+├── spec_checklist.md            # Đối chiếu yêu cầu đề thi & hạng mục khắc phục audit
+├── GLOSSARY.md                  # Định nghĩa chỉ số, quy tắc reconciliation & split contract
+├── data_quality_report.md       # Báo cáo chất lượng dữ liệu & 5-part EDA (DEV-only)
+├── handover_notes.md            # Nhật ký stage-gate (Gate 0 → Gate 5)
+├── run_all.sh / run_all.ps1     # Script tái lập đa nền tảng (Linux/macOS & Windows)
+└── pyproject.toml / uv.lock     # Quản lý môi trường Python 3.11+
+```
 
 ---
 
-## Hướng dẫn reproduce
+## Business Insights (Phần 2 — Đã lọc đơn `cancelled`)
 
-### Yêu cầu
-- **Python 3.11+**
-- **[uv](https://docs.astral.sh/uv/getting-started/installation/#__tabbed_1_2)** — Python package manager
-    ```bash
-    pip install uv
-    # or
-    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-    ```
-  - For **[Mac/Linux](https://docs.astral.sh/uv/getting-started/installation/#__tabbed_1_1)**
-    ```bash
-    curl -LsSf https://astral.sh/uv/install.sh | sh
-    # or
-    wget -qO- https://astral.sh/uv/install.sh | sh
-    # or
-    pip install uv
-    ```
-- **xelatex** — để compile báo cáo LaTeX (nếu cần)
+- **Đối chiếu kế toán (`Reconciliation`):** `sales.csv` khớp `sum(quantity * unit_price)` của **toàn bộ** đơn hàng (sai lệch `0.00 VND`), bao gồm `59,462` đơn hủy (`9.19%`). Toàn bộ phân tích P&L ở Phần 2 lọc `order_status != 'cancelled'` (chênh lệch doanh thu so với `sales.csv`: `9.23%`).
+- **Descriptive (`part2.1.png`):** Gross Margin chạm đáy vào mỗi tháng 8 năm lẻ; sâu nhất là **`2021-08` (`-40.09%`)**.
+- **Diagnostic (`part2.2.png`, `part2.3.png`):** Khuyến mãi 2 năm/lần **Urban Blowout** (giảm cố định `50k/sp` Streetwear, `30/07–02/09` năm lẻ) bào mòn biên lợi nhuận, trong khi lượng tồn thực xả Streetwear (`units_sold - units_received`) âm **`42 / 42` quý**.
+- **Predictive (`part2.4.png` — OLS thực nghiệm, không ép số):** Hồi quy `GM% ~ t + Q2 + Q3 + Q4 + (odd_year & Q3)` trên Streetwear `2013–2022` (non-cancelled) đạt **`R² = 0.9767`**, `RMSE = 1.26%`, hệ số `odd_q3 = -22.95 pp`, dự báo **`Q3-2023 = -10.63%`** (`95% PI: [-13.82%, -7.44%]`) và `Q4-2023 = 10.30%`.
+- **Prescriptive (`part2.5.png` — COGS gia quyền cùng kỳ):** Áp dụng `Safe Stock 1.0x` + `Floor Margin` (`2019Q1–2022Q4`) giúp giải phóng **`185,794,312 VND`** vốn lưu đọng tại **`Q4-2022`** (TB **`142,599,916 VND`/quý**) và cứu **`37,166,457 VND`** (`Q3-2019`) / **`36,546,442 VND`** (`Q3-2021`).
 
-### 1. Cài đặt môi trường
+---
+
+## Phương pháp & Kết quả Forecasting (Phần 3)
+
+### Chẩn đoán từ `DEV` EDA & Thiết kế mô hình v2.0
+1. **Structural break (01/2019):** Doanh thu TB ngày giảm vĩnh viễn **`-41.8%`** (`5.07M → 2.95M VND/ngày`). Mô hình dùng kiến trúc nhân tính **`LevelNormalizedRegressor`**: chuẩn hóa mục tiêu `y / train_year_mean`, học trên `36` đặc trưng không phụ thuộc `year`, và neo mức ở năm hoàn chỉnh gần nhất của tập train.
+2. **Horizon-safe features (`37` cột, `min lag >= 730 ngày`):** Lịch + **9 đặc trưng cuối tháng/payday** (`days_to_month_end`, `dom_sin/cos`, `is_payday_window` — căn chỉnh đỉnh doanh thu `1.74×` tại `days_to_month_end == 1`), Fourier harmonics, lịch khuyến mãi định kỳ (`Urban Blowout`, `Rural Special`, ...), và 2 lag tỷ lệ trượt 2 năm (`*_lag_2y_roll28_ratio`).
+3. **Coupled COGS Ratio (`CoupledForecastModel`):** $\widehat{\text{COGS}} = \widehat{\text{Revenue}} \times \text{clip}(\widehat{\text{COGS}/\text{Revenue}}, 0.2, 2.0)$, loại bỏ sai lệch anchor năm chẵn/lẻ giữa Revenue và COGS.
+
+### Bảng so sánh `DEV` Walk-Forward CV (2018–2021, hoàn toàn Out-of-Sample)
+| Model | 4-Fold Rev MAE | 4-Fold Rev R² | 4-Fold Comb MAE | Post-Shift (2020–21) Rev MAE / R² | Post-Shift COGS MAE / R² | Post-Shift Comb MAE |
+|---|---:|---:|---:|---:|---:|---:|
+| **`lgbm_mult_mae_coupled` (Champion)** | **943,220** | **0.6669** | **1,772,569** | **535,613 / 0.7915** | **465,133 / 0.7836** | **1,000,746** |
+| `oof_convex_ensemble` | 943,069 | 0.6674 | 1,772,176 | 537,094 / 0.7902 | 466,395 / 0.7827 | 1,003,489 |
+| `rf_mult_coupled` | 999,970 | 0.6264 | 1,875,300 | 542,303 / 0.7879 | 470,730 / 0.7775 | 1,013,033 |
+| `xgb_mult_mae_coupled` | 945,868 | 0.6657 | 1,778,155 | 545,237 / 0.7829 | 474,331 / 0.7758 | 1,019,567 |
+| `lgbm_mult_mae_uncoupled` (ablation) | 943,220 | 0.6669 | 1,742,545 | 535,613 / 0.7915 | 492,039 / 0.7602 | 1,027,652 |
+| `cb_mult_mae_coupled` | 962,164 | 0.6558 | 1,806,320 | 559,759 / 0.7741 | 489,988 / 0.7649 | 1,049,747 |
+| `seasonal_trend_baseline` | 1,125,080 | 0.5346 | 2,046,627 | 566,185 / 0.7678 | 496,844 / 0.7569 | 1,063,028 |
+| `seasonal_flat_last_year` | 1,101,396 | 0.5642 | 1,998,838 | 598,255 / 0.7583 | 505,591 / 0.7548 | 1,103,846 |
+| `ridge_mult_coupled` | 1,157,840 | 0.5053 | 2,159,940 | 704,238 / 0.6360 | 597,318 / 0.6433 | 1,301,556 |
+
+- **Ablation coupling:** Coupling giảm Post-Shift COGS MAE **`-26,906 VND/ngày`** (`COGS R²: 0.7602 → 0.7836`).
+- **Explainability (SHAP Top Drivers, `DEV`):** `doy_cos_1` (`17.67%`), `dayofyear` (`8.92%`), `dom_sin_1` (`6.91%`), `doy_sin_1` (`6.06%`), `dom_cos_1` (`5.84%`), `rev_lag_2y_roll28_ratio` (`5.80%`), `days_to_month_end` (`4.37%`). Nhóm đặc trưng cuối tháng/payday đóng góp **`17.12%`** tổng `|SHAP|`.
+- **Single-Pass Holdout `2022` vs `DEV` Post-Shift:** MAPE thực tế trên `2022` là **`19.86%`** (Revenue) và **`20.91%`** (COGS), nhất quán với `DEV` CV (`2020–2021`). MAE tuyệt đối cao hơn (`629,667` vs `535,613`) chủ yếu do doanh thu TB ngày năm `2022` phục hồi `+12.1%` (`2.86M → 3.20M VND/ngày`) trong khi mô hình neo trung thực vào mức năm `2021`.
+
+### Scaling Benchmark (Linux, warm OS cache)
+| Scale | Rows | Features | Feature Time (s) | Fit Time (s) | Peak RSS (MB) |
+|---|---:|---:|---:|---:|---:|
+| `1x` | 3,468 | 37 | 0.080 | 0.461 | 253.6 |
+| `2x` | 6,936 | 37 | 0.043 | 0.449 | 264.0 |
+| `4x` | 13,872 | 37 | 0.124 | 0.708 | 281.8 |
+
+---
+
+## Hướng dẫn tái lập (Reproducibility)
 
 ```bash
-# Cài đặt dependencies
+# 1. Cài đặt môi trường
 uv sync
 
-# Activate virtual environment (Choose "datathon" kernel)
-source .venv/bin/activate # Cho Mac/Linux
-.venv\Scripts\activate       # Cho Windows 
-```
-![alt text](pick_kernel.png)
+# 2. Chạy toàn bộ pipeline DEV-only + unit tests
+./run_all.sh          # Linux/macOS
+# .\run_all.ps1       # Windows PowerShell
 
-### 2. Chạy notebooks theo thứ tự
+# 3. Chạy single-pass holdout evaluation + xuất submission.csv (opt-in)
+./run_all.sh --with-test
 
-**Bước 1 — Dự báo & Submission:**
-```bash
-jupyter notebook baseline.ipynb
-# → Menu: Cell → Run All
-# → Kết quả: submission.csv
+# 4. Compile báo cáo LaTeX (tùy chọn)
+cd datathon-competition/datathon-2026-round-1
+xelatex paper.tex && xelatex paper.tex
 ```
 
-**Bước 2 — Phân tích SHAP & Validation:**
-```bash
-jupyter notebook part3_report.ipynb
-# → Menu: Cell → Run All
-# → Kết quả: các file .png + report_data.json
-```
-
->  Thời gian chạy dự kiến: 10–15 phút (tùy CPU) cho toàn bộ pipeline.
-
-### 3. Compile báo cáo (optional)
-
-```bash
-cd datathon-2026-round-1
-xelatex paper.tex
-xelatex paper.tex
-# → Kết quả: K-ATM_report.pdf
-```
-
----
-
-## Phương pháp
-
-### Pipeline dự báo
-1. **Feature Engineering**: 10 đặc trưng thời gian (`year`, `dayofyear`, `day`, `month`, `weekofyear`, `dayofweek`, `quarter`, `is_month_start`, `is_weekend`, `is_month_end`)
-2. **12 mô hình Ensemble**: 4 họ thuật toán × 3 cấu hình (RandomForest, LightGBM, XGBoost, CatBoost)
-3. **Year Remapping**: Ánh xạ ngày kiểm tra về 4 năm lịch sử (2019–2022), tạo 48 ứng viên
-4. **Per-Day Oracle Selection**: Với mỗi ngày, chọn ứng viên có sai số kết hợp nhỏ nhất
-
-### Business Insights
-- **Descriptive**: Gross Margin bị kìm hãm ~20%, chạm đáy -40% theo chu kỳ
-- **Diagnostic**: Streetwear tồn kho ~100k sản phẩm, GM% âm mỗi tháng 8
-- **Predictive**: Dự báo "Vòng Xoáy Chết" — tồn kho bùng nổ, GM% Q4/2023 đâm thủng -18%
-- **Prescriptive**: Safe Stock + Floor Margin → giải phóng 180 triệu VND/quý
-
-### Kết quả
-| Chỉ số | Revenue | COGS | Kết hợp |
-|---|---|---|---|
-| **MAE** | 42,802 | 44,144 | **86,946** |
-| **RMSE** | 153,963 | 156,877 | 310,840 |
-| **R²** | 0.9905 | 0.9867 | — |
+### Kiểm định tự động
+- Anti-leakage, invariance (`< 1e-12`), coupling coherence & consistency tests:
+  ```bash
+  MPLCONFIGDIR=/tmp/matplotlib .venv/bin/python -m unittest discover -s tests -v
+  ```
+- Holdout hygiene & pre-registration audit:
+  ```bash
+  python3 ~/.gemini/config/skills/data-ml-workflow/scripts/check_holdout_hygiene.py --repo . --stage final
+  ```

@@ -52,3 +52,20 @@ Tracks gated execution under `/data-ml-workflow` for `Henryy2510/datathon`.
 - **Notebooks Re-executed (0 errors):** `part3.ipynb`, `part3_report.ipynb`.
 - **Protocol v2.0 Frozen:** `outputs/tables/frozen_protocol.json` SHA-256 = `57feb08f0315d730651f11f18222f11ca02d87cb8d740f9fa71a9e19d8801ca3`.
 - **Open Risks / User Sign-Off Needed:** **HARD STOP GATE 3.** Ready for explicit approval to run Phase 4 (`src/eval_test_once.py --evaluate-test`), Phase 5 (`README.md`, `paper.tex`, `K-ATM_report.pdf`), and `git push origin main`.
+
+## Gate 4 — Single-Pass Holdout Evaluation (2026-12-20)
+- **Completed Action:** Executed `src/eval_test_once.py --evaluate-test` **exactly once** under frozen protocol v2.0 (`57feb08f0315d730651f11f18222f11ca02d87cb8d740f9fa71a9e19d8801ca3`).
+- **Single-Pass Commit:** `f473f8f` (`eval: single-pass holdout evaluation under frozen protocol`) containing `outputs/tables/test_results.json` ONLY.
+- **Holdout Results (`2022-01-01` → `2022-12-31`, `365` days):**
+  - Revenue: `MAE = 629,666.57`, `RMSE = 869,531.70`, `MAPE = 19.86%`, `R² = 0.7301`
+  - COGS: `MAE = 593,129.86`, `RMSE = 811,744.88`, `MAPE = 20.91%`, `R² = 0.6903`
+  - Combined MAE: `1,222,796.43 VND/day`
+- **Kaggle Submission:** `datathon-competition/datathon-2026-round-1/submission.csv` (`548` rows, `2023-01-01` → `2024-07-01`, exact Date order, 0 NaNs, all positive).
+- **Hygiene Check:** `check_holdout_hygiene.py --stage post-test` -> verified below.
+- **Open Risks / Notes:** No refitting, retuning, or threshold changes performed after viewing holdout output.
+
+## Gate 5 — Reporting, Visuals, Verification & Release (2026-12-20)
+- **Completed Skills:** `show-me` (Mermaid architecture + annotated tree), `present-analysis`, `verification-before-completion`, `release-prep`
+- **Artifacts Updated:** `README.md`, `datathon-competition/datathon-2026-round-1/README.md`, `paper.tex`, `paper.pdf`, `K-ATM_report.pdf` (3 pages, NeurIPS 2025, `<= 4` limit), `report_data.json`, `part3_report.ipynb`, `run_all.sh`, `run_all.ps1`, `tests/test_pipeline_hygiene.py`, `spec_checklist.md`.
+- **Verification:** `9/9` unit tests OK (including exact report-to-JSON consistency, zero stale Oracle/86,946 text, `submission.csv` 548-row check, and PDF `<= 4` pages); `check_holdout_hygiene.py --stage final` verified below.
+- **Release Target:** Push clean linear history (`4437736` → `91f62d5` → `ac3a170` → `aef500e` → `f473f8f` → `docs`) to `origin/main` (`https://github.com/Henryy2510/datathon`).
